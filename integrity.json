@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T17:34:45.046Z",
+  "generatedAt": "2026-12-26T17:45:59.849Z",
   "files": {
     "catalog/actions.json": "772be35683f096b1933b3829ddb3587d150a89e9151443a5b0187c22be84dde9",
     "catalog/apps.json": "a0c69688bc0c94f865ef09917bdb8053e90fb52835f35af2812f2930a5bee4dc",
@@ -34,7 +34,7 @@
     "scripts/clean_dism.ps1": "6f6a15fc5f355550e93f15acb22cdd413b1d7fbbbf976516594b9df05ac031a8",
     "scripts/clean_old_profiles.ps1": "4bf8cea1e800c29b52fce56b2e96f13fb418db70f402e95520c6c45865c861e1",
     "scripts/clean_recycle.ps1": "029be0b495b7e1d1a0b2e99f79a6820b3dd6e8527e48b35f4e5e28e3d359d721",
-    "scripts/clean_temp.ps1": "a1cee2ec1d54995344dcb258dc7b9de5eb3ec900236cd7504c467dc4e9c281f5",
+    "scripts/clean_temp.ps1": "9f09e6ce0fe979a376e11ea63d5e410c71e38c04405e810c0320a05b05553273",
     "scripts/clean_thumbs_icons.ps1": "98e9090b934f07b5dcbecfa20cdd9615b3b8d887c2ef51035dbc2ac7c10b47f7",
     "scripts/clean_wer_dumps.ps1": "dc4e3090b71f512c43059ded9fdb2cbc0c4e064be4a92702f2885245da20a585",
     "scripts/clean_winold.ps1": "a40d20e4d8006cee8cb61828f81388270ad010f71d94ae682d62bf57522c8360",
@@ -87,7 +87,7 @@
     "scripts/reset_store_cache.ps1": "4ea8f3a87a883134b8c8ca84e7bdba089677f262a5be54e90afc3bb46cea23c7",
     "scripts/reset_wu.ps1": "38bb0ebae58a8ec487278e4064b09adaf39df85328f819f839c568c85362c30b",
     "scripts/restore_point.ps1": "0f92c2ab2b208000ea0e96da71429e8e0086dd183b06cd428f50d123658215c9",
-    "scripts/storage_bitlocker.ps1": "8aeb2b6dada5959ad529cfe3482335e562fdb12681bf4aecfb62e08796608bb2",
+    "scripts/storage_bitlocker.ps1": "617b6144a95e94a998a83faeb1e3d5c3b172f072bd1b06e70877a4b718c203e7",
     "scripts/storage_disks_smart.ps1": "77b34de8e519d3a1fe5f9f37de70df542581c924b8f8bd3ce18b6166c481e877",
     "scripts/storage_space_analyzer.ps1": "a17bf1269d408261b04b63b571b393d6037abd1b63fff3f133d0687db4f906f1",
     "scripts/storage_vss.ps1": "fe14ecd9201fd32c04621eda0b0dc13b57dd075e9070f665ee7f935fa9233794",

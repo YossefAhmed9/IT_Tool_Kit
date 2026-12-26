@@ -58,7 +58,7 @@ npm start
 | --- | --- |
 | `npm start` | Launch IT Toolkit from source (Electron 35) |
 | `npm run test:unit` | Run fast pure unit tests (`engine.test.js`, `health_score.test.js`) |
-| `npm test` | Run all 66 Node.js unit & integration tests (`--test-concurrency=2`) |
+| `npm test` | Run all 70 Node.js unit & integration tests (`--test-concurrency=2`) |
 | `npm run integrity` | Regenerate `integrity.json` SHA-256 hashes for `scripts/` and `catalog/` |
 | `npm run build` | Regenerate `integrity.json` and build portable `dist/ITToolkit.exe` |
 

@@ -52,11 +52,14 @@ function Get-BitLockerVolumeList {
     } catch {}
 
     # Fallback: parse manage-bde -status
+    if (-not (Get-Command 'manage-bde' -ErrorAction SilentlyContinue)) { return @() }
     $prevEap = $ErrorActionPreference
     $raw = ''
     try {
         $ErrorActionPreference = 'Continue'
         $raw = ((& manage-bde -status 2>&1) | Out-String)
+    } catch {
+        return @()
     } finally {
         $ErrorActionPreference = $prevEap
     }
@@ -154,14 +157,16 @@ try {
                     }
                 }
             } catch {
-                try {
-                    $ErrorActionPreference = 'Continue'
-                    $bdeOut = ((& manage-bde -protectors -get $mpNorm -Type RecoveryPassword 2>&1) | Out-String).Trim()
-                    if ($LASTEXITCODE -eq 0 -and $bdeOut -match '\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}') {
-                        $keyLines += $bdeOut
+                if (Get-Command 'manage-bde' -ErrorAction SilentlyContinue) {
+                    try {
+                        $ErrorActionPreference = 'Continue'
+                        $bdeOut = ((& manage-bde -protectors -get $mpNorm -Type RecoveryPassword 2>&1) | Out-String).Trim()
+                        if ($LASTEXITCODE -eq 0 -and $bdeOut -match '\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}') {
+                            $keyLines += $bdeOut
+                        }
+                    } catch {} finally {
+                        $ErrorActionPreference = $prevEap
                     }
-                } finally {
-                    $ErrorActionPreference = $prevEap
                 }
             }
 

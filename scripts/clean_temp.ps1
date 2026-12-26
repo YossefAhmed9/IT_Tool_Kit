@@ -17,7 +17,7 @@ try {
     $roots = @()
     if ($env:TEMP) { $roots += $env:TEMP }
     $isAdmin = Test-IsAdmin
-    if ($isAdmin -and (Test-Path -LiteralPath 'C:\Windows\Temp')) {
+    if ($isAdmin -and $env:ITTOOLKIT_CLEAN_TEMP_USER_ONLY -ne '1' -and (Test-Path -LiteralPath 'C:\Windows\Temp')) {
         $roots += 'C:\Windows\Temp'
     }
     $roots = @($roots | Select-Object -Unique)

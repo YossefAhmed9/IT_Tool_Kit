@@ -125,11 +125,11 @@ test('clean_temp Preview and Apply report exact bytesFreed within 5% on isolated
     fs.utimesSync(oldB, threeDaysAgo, threeDaysAgo);
 
     const expectedBytes = 2048000;
-    const prev = runPsScript('clean_temp.ps1', ['-Mode', 'Preview'], { TEMP: sandbox, TMP: sandbox });
+    const prev = runPsScript('clean_temp.ps1', ['-Mode', 'Preview'], { TEMP: sandbox, TMP: sandbox, ITTOOLKIT_CLEAN_TEMP_USER_ONLY: '1' });
     assert.equal(prev.status, 'ok');
     assert.equal(prev.bytesFreed, expectedBytes);
 
-    const app = runPsScript('clean_temp.ps1', ['-Mode', 'Apply'], { TEMP: sandbox, TMP: sandbox });
+    const app = runPsScript('clean_temp.ps1', ['-Mode', 'Apply'], { TEMP: sandbox, TMP: sandbox, ITTOOLKIT_CLEAN_TEMP_USER_ONLY: '1' });
     assert.equal(app.status, 'ok');
     const diffPct = Math.abs(app.bytesFreed - expectedBytes) / expectedBytes;
     assert.ok(diffPct <= 0.05, `bytesFreed=${app.bytesFreed} vs expected=${expectedBytes}`);
@@ -153,7 +153,7 @@ test('unattended CLI runs clean_temp --mode Apply --json on isolated sandbox', (
     const r = spawnSync(electronExe, ['.', '--run', 'clean_temp', '--mode', 'Apply', '--json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
-      env: { ...process.env, TEMP: sandbox, TMP: sandbox },
+      env: { ...process.env, TEMP: sandbox, TMP: sandbox, ITTOOLKIT_CLEAN_TEMP_USER_ONLY: '1' },
       timeout: 60000,
       windowsHide: true,
     });

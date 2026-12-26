@@ -16,10 +16,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -66,10 +66,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -77,14 +77,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Windows integration tests
-        run: >-
-          node --test --test-concurrency=2
-          test/phase0.test.js
-          test/phase1.test.js
-          test/scripts.test.js
-          test/domain.test.js
-          test/drivers.test.js
-          test/internals.test.js
-          test/storage.test.js
-          test/labcleanup.test.js
+      - name: Run phase0 tests
+        run: node --test test/phase0.test.js
+
+      - name: Run phase1 tests
+        run: node --test test/phase1.test.js
+
+      - name: Run scripts tests
+        run: node --test test/scripts.test.js
+
+      - name: Run domain tests
+        run: node --test test/domain.test.js
+
+      - name: Run drivers tests
+        run: node --test test/drivers.test.js
+
+      - name: Run internals tests
+        run: node --test test/internals.test.js
+
+      - name: Run storage tests
+        run: node --test test/storage.test.js
+
+      - name: Run labcleanup tests
+        run: node --test test/labcleanup.test.js
