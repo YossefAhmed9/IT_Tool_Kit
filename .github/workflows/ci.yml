@@ -78,25 +78,32 @@ jobs:
         run: npm ci
 
       - name: Run phase0 tests
-        run: node --test test/phase0.test.js
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/phase0.test.js
 
       - name: Run phase1 tests
-        run: node --test test/phase1.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/phase1.test.js
 
       - name: Run scripts tests
-        run: node --test test/scripts.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/scripts.test.js
 
       - name: Run domain tests
-        run: node --test test/domain.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/domain.test.js
 
       - name: Run drivers tests
-        run: node --test test/drivers.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/drivers.test.js
 
       - name: Run internals tests
-        run: node --test test/internals.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/internals.test.js
 
       - name: Run storage tests
-        run: node --test test/storage.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/storage.test.js
 
       - name: Run labcleanup tests
-        run: node --test test/labcleanup.test.js
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/labcleanup.test.js
