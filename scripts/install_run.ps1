@@ -62,27 +62,66 @@ try {
         }
         Write-Progress2 -Percent 25 -Text "Running installer $(Split-Path -Leaf $File)"
         $ext = [System.IO.Path]::GetExtension($File).ToLowerInvariant()
-        $retries = 0
-        do {
-            if ($ext -eq '.msi') {
-                $msiArgs = "/i `"$File`" /qn /norestart $Args".Trim()
-                $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Wait -PassThru -NoNewWindow
-            } else {
-                if (-not [string]::IsNullOrWhiteSpace($Args)) {
-                    $p = Start-Process -FilePath $File -ArgumentList $Args -Wait -PassThru -NoNewWindow
-                } else {
-                    $p = Start-Process -FilePath $File -Wait -PassThru -NoNewWindow
+        if ($ext -eq '.zip') {
+            $targetDir = if ($Dest) { [Environment]::ExpandEnvironmentVariables($Dest) } else { Join-Path $env:LOCALAPPDATA "ITToolkitApps\$AppId" }
+            Write-Progress2 -Percent 40 -Text "Extracting to $targetDir"
+            New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+            Expand-Archive -LiteralPath $File -DestinationPath $targetDir -Force
+            if ($Shortcut) {
+                $exe = Get-ChildItem -Path $targetDir -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($exe) {
+                    $wsh = New-Object -ComObject WScript.Shell
+                    $lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "$AppId.lnk"
+                    $sc = $wsh.CreateShortcut($lnkPath)
+                    $sc.TargetPath = $exe.FullName
+                    $sc.WorkingDirectory = $exe.DirectoryName
+                    $sc.Save()
                 }
             }
-            $exitCode = $p.ExitCode
-            if ($exitCode -eq 1618 -and $retries -lt 3) {
-                $retries++
-                Write-Progress2 -Percent 40 -Text "Another install running (1618), retrying $retries/3 in 30s..."
-                Start-Sleep -Seconds 30
-            } else {
-                break
+            $exitCode = 0
+        } elseif ($Args -eq '--copy-portable') {
+            $targetDir = if ($Dest) { [Environment]::ExpandEnvironmentVariables($Dest) } else { Join-Path $env:LOCALAPPDATA "ITToolkitApps\$AppId" }
+            Write-Progress2 -Percent 40 -Text "Staging portable tool in $targetDir"
+            New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+            $leaf = Split-Path -Leaf $File
+            if (-not [string]::IsNullOrWhiteSpace($AppId) -and $leaf.StartsWith("${AppId}_", [System.StringComparison]::OrdinalIgnoreCase)) {
+                $leaf = $leaf.Substring($AppId.Length + 1)
             }
-        } while ($true)
+            $destExe = Join-Path $targetDir $leaf
+            Copy-Item -LiteralPath $File -Destination $destExe -Force
+            if ($Shortcut) {
+                $wsh = New-Object -ComObject WScript.Shell
+                $lnkName = [System.IO.Path]::GetFileNameWithoutExtension($leaf)
+                $lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "$lnkName.lnk"
+                $sc = $wsh.CreateShortcut($lnkPath)
+                $sc.TargetPath = $destExe
+                $sc.WorkingDirectory = $targetDir
+                $sc.Save()
+            }
+            $exitCode = 0
+        } else {
+            $retries = 0
+            do {
+                if ($ext -eq '.msi') {
+                    $msiArgs = "/i `"$File`" /qn /norestart $Args".Trim()
+                    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Wait -PassThru -NoNewWindow
+                } else {
+                    if (-not [string]::IsNullOrWhiteSpace($Args)) {
+                        $p = Start-Process -FilePath $File -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                    } else {
+                        $p = Start-Process -FilePath $File -Wait -PassThru -NoNewWindow
+                    }
+                }
+                $exitCode = $p.ExitCode
+                if ($exitCode -eq 1618 -and $retries -lt 3) {
+                    $retries++
+                    Write-Progress2 -Percent 40 -Text "Another install running (1618), retrying $retries/3 in 30s..."
+                    Start-Sleep -Seconds 30
+                } else {
+                    break
+                }
+            } while ($true)
+        }
     }
     elseif ($Method -eq 'portable') {
         if (-not (Test-Path -LiteralPath $File)) {

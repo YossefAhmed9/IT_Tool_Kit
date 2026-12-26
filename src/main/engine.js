@@ -1232,7 +1232,7 @@ class ToolkitEngine extends EventEmitter {
     const safeName = `${appId}_${rawName.replace(/[^A-Za-z0-9._-]/g, '_')}`;
     const outPath = path.join(tempDir, safeName);
 
-    const resp = await fetch(url);
+    const resp = await fetch(url, { headers: { 'User-Agent': 'ITToolkit/1.2' } });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} downloading ${url}`);
     const arrayBuf = await resp.arrayBuffer();
     fs.writeFileSync(outPath, Buffer.from(arrayBuf));
@@ -1390,6 +1390,8 @@ class ToolkitEngine extends EventEmitter {
             }
             args.push('-File', downloadedFile);
             if (inst.args) args.push('-Args', inst.args);
+            if (inst.extractTo) args.push('-Dest', inst.extractTo);
+            if (inst.shortcut) args.push('-Shortcut');
           } catch (e) {
             lastMsg = e.message;
             this.log('ERROR', 'Installer', `${app.id}: URL download failed: ${e.message}`);

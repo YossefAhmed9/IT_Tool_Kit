@@ -41,6 +41,9 @@
   --font-scale: 1;
 }
 
+.ext-link { color: var(--info); text-decoration: underline; cursor: pointer; word-break: break-all; }
+.ext-link:hover { color: var(--primary); }
+
 body.theme-light {
   --bg: #F2EBDD;
   --surface: #FBF6EA;

@@ -352,8 +352,8 @@
     },
     {
       "id": "repair_gpu_drivers",
-      "name": "Fix Graphics Drivers (Intel / AMD)",
-      "description": "Re-enable display adapters, install offline USB or Campus LAN Share/URL Intel/AMD .inf drivers, rescan Driver Store, and fall back to Windows Update.",
+      "name": "Fix Graphics Drivers (Intel / AMD / NVIDIA)",
+      "description": "Re-enable display adapters, install offline USB/UNC (.inf/.cab) or GitHub Release/Campus URL packs, auto-fetch from Microsoft Update Catalog by PCI ID, fall back to Windows Update, and provide working mirror & GitHub links.",
       "category": "repair",
       "script": "repair_gpu_drivers.ps1",
       "risk": "caution",
@@ -361,13 +361,14 @@
       "supportsPreview": true,
       "supportsUndo": false,
       "params": [
+        { "name": "UseMicrosoftCatalog", "type": "boolean", "default": true, "label": "Microsoft Update Catalog (PCI ID)" },
         { "name": "UseWindowsUpdate", "type": "boolean", "default": true, "label": "Use Windows Update if online" },
         { "name": "DriversRoot", "type": "string", "default": "", "label": "Drivers root", "modalOnly": true },
-        { "name": "DriverSource", "type": "string", "default": "", "label": "Campus driver source", "modalOnly": true }
+        { "name": "DriverSource", "type": "string", "default": "", "label": "Campus / GitHub driver source", "modalOnly": true }
       ],
       "estimatedSeconds": 45,
-      "tags": ["gpu", "graphics", "driver", "intel", "amd", "radeon", "uhd", "display", "resolution", "basic display", "big icons", "campus", "share", "repair"],
-      "commandPreview": "pnputil /add-driver <usb|campus>\\*.inf /install && pnputil /scan-devices && Windows Update Display Drivers"
+      "tags": ["gpu", "graphics", "driver", "intel", "amd", "nvidia", "radeon", "uhd", "display", "resolution", "basic display", "big icons", "campus", "share", "github", "mirror", "catalog", "repair"],
+      "commandPreview": "pnputil /add-driver <usb|campus|github> -> Microsoft Update Catalog (.cab) -> Windows Update"
     },
     {
       "id": "internals_policy_unlock",

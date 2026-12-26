@@ -324,6 +324,95 @@
       "verified": false
     },
     {
+      "id": "open_driver_updater",
+      "name": "OpenDriverUpdater (GitHub)",
+      "category": "Drivers",
+      "description": "Open-source Windows driver updater for Intel, AMD, and NVIDIA via Microsoft Update Catalog & vendor sources.",
+      "publisher": "OpenDriverUpdater",
+      "needsAdmin": false,
+      "requires": [],
+      "installers": [
+        {
+          "method": "url",
+          "url": "https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/latest/download/OpenDriverUpdater-Windows.zip",
+          "scope": "user",
+          "extractTo": "%LOCALAPPDATA%\\ITToolkitApps\\open_driver_updater",
+          "shortcut": true
+        }
+      ],
+      "manualSteps": null,
+      "detect": { "registryDisplayName": null, "exePaths": ["%LOCALAPPDATA%\\ITToolkitApps\\open_driver_updater"], "wingetId": null },
+      "uninstall": { "method": "registry", "command": null },
+      "verified": false
+    },
+    {
+      "id": "driver_store_explorer",
+      "name": "Driver Store Explorer / RAPR (GitHub)",
+      "category": "Drivers",
+      "description": "Manage, export, add, and clean up Windows DriverStore packages (.inf).",
+      "publisher": "lostindark",
+      "needsAdmin": false,
+      "requires": [],
+      "installers": [
+        {
+          "method": "url",
+          "url": "https://github.com/lostindark/DriverStoreExplorer/releases/download/v1.0.75/DriverStoreExplorer-v1.0.75.zip",
+          "scope": "user",
+          "extractTo": "%LOCALAPPDATA%\\ITToolkitApps\\driver_store_explorer",
+          "shortcut": true
+        }
+      ],
+      "manualSteps": null,
+      "detect": { "registryDisplayName": null, "exePaths": ["%LOCALAPPDATA%\\ITToolkitApps\\driver_store_explorer"], "wingetId": null },
+      "uninstall": { "method": "registry", "command": null },
+      "verified": false
+    },
+    {
+      "id": "tiny_nvidia_updater",
+      "name": "TinyNvidiaUpdateChecker (GitHub)",
+      "category": "Drivers",
+      "description": "Lightweight portable tool to fetch and install debloated NVIDIA drivers.",
+      "publisher": "HawaiiBeach",
+      "needsAdmin": false,
+      "requires": [],
+      "installers": [
+        {
+          "method": "url",
+          "url": "https://github.com/HawaiiBeach/TinyNvidiaUpdateChecker/releases/latest/download/TinyNvidiaUpdateChecker.exe",
+          "args": "--copy-portable",
+          "scope": "user",
+          "extractTo": "%LOCALAPPDATA%\\ITToolkitApps\\tiny_nvidia_updater",
+          "shortcut": true
+        }
+      ],
+      "manualSteps": null,
+      "detect": { "registryDisplayName": null, "exePaths": ["%LOCALAPPDATA%\\ITToolkitApps\\tiny_nvidia_updater\\TinyNvidiaUpdateChecker.exe"], "wingetId": null },
+      "uninstall": { "method": "registry", "command": null },
+      "verified": false
+    },
+    {
+      "id": "radeon_software_slimmer",
+      "name": "Radeon Software Slimmer (GitHub)",
+      "category": "Drivers",
+      "description": "Trim bloat and telemetry from AMD Radeon driver packages for clean installs.",
+      "publisher": "GSDragoon",
+      "needsAdmin": false,
+      "requires": [],
+      "installers": [
+        {
+          "method": "url",
+          "url": "https://github.com/GSDragoon/RadeonSoftwareSlimmer/releases/download/1.13.0/RadeonSoftwareSlimmer_1.13.0_net48.zip",
+          "scope": "user",
+          "extractTo": "%LOCALAPPDATA%\\ITToolkitApps\\radeon_software_slimmer",
+          "shortcut": true
+        }
+      ],
+      "manualSteps": null,
+      "detect": { "registryDisplayName": null, "exePaths": ["%LOCALAPPDATA%\\ITToolkitApps\\radeon_software_slimmer"], "wingetId": null },
+      "uninstall": { "method": "registry", "command": null },
+      "verified": false
+    },
+    {
       "id": "chrome",
       "name": "Google Chrome",
       "category": "Browsers",

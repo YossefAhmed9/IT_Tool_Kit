@@ -29,10 +29,10 @@
 | Screen | Shortcut | Key Capabilities |
 | --- | --- | --- |
 | **`[01]` Dashboard** | `Ctrl+1` | 3-second live CPU, RAM, Disk C:, GPU, and Battery gauges; System Identity; Health Score (0–100); Lab Standard compliance meter; clickable alerts; quick actions |
-| **`[02]` Install** | `Ctrl+2` | **37-app catalog** across 9 categories (+ `Campus Software` for auto-discovered offline `.exe`/`.msi`/`.zip` files), **6 built-in presets**, custom presets, dependency & runtimes-first ordering, SHA-256 checks, 2 GB free-space guard, Offline Mode |
+| **`[02]` Install** | `Ctrl+2` | **41-app catalog** across 9 categories (+ `Campus Software` for auto-discovered offline `.exe`/`.msi`/`.zip` files, including 4 GitHub driver tools under `Drivers`: OpenDriverUpdater, Driver Store Explorer / RAPR, TinyNvidiaUpdateChecker, Radeon Software Slimmer), **6 built-in presets**, custom presets, dependency & runtimes-first ordering, SHA-256 checks, 2 GB free-space guard, Offline Mode |
 | **`[03]` Apps** | `Ctrl+3` | Full installed-software inventory, catalog matching (winget ID / registry glob / exe path), bulk & per-app health checks (`HEALTHY`/`WARNING`/`BROKEN`/`OUTDATED`/`UNKNOWN`), fix/repair/uninstall, CSV export |
 | **`[04]` Diagnose** | `Ctrl+4` | **12 diagnostic suites** run 3-way parallel (Hardware, Storage + Disk Speed Test, Memory, Drivers, Windows OS, Event Logs, Startup/Services, Security, Network, Peripherals, Lab Standard, Domain & UAC) with `ALL/FAIL/WARN/OK/ADMIN` filters |
-| **`[05]` Repair** | `Ctrl+5` | **19 manifest-driven repair actions** with risk badges (`SAFE`/`CAUTION`/`DESTRUCTIVE`), `[ PREVIEW ]`, `[ RUN ]`, and `[ UNDO ]` — including Domain Trust Repair, Enable Existing Local Admin, Fix Graphics Drivers (Intel/AMD), Policy & IFEO Unlocker, SFC, DISM, Network, Windows Update, Spooler, Audio, Store, Icon/Search, GPO, Office Quick Repair, Browser Policies, WMI, Time Sync, and CHKDSK |
+| **`[05]` Repair** | `Ctrl+5` | **19 manifest-driven repair actions** with risk badges (`SAFE`/`CAUTION`/`DESTRUCTIVE`), `[ PREVIEW ]`, `[ RUN ]`, and `[ UNDO ]` — including Domain Trust Repair, Enable Existing Local Admin, Fix Graphics Drivers (Intel/AMD/NVIDIA), Policy & IFEO Unlocker, SFC, DISM, Network, Windows Update, Spooler, Audio, Store, Icon/Search, GPO, Office Quick Repair, Browser Policies, WMI, Time Sync, and CHKDSK |
 | **`[06]` Cleanup** | `Ctrl+6` | **11 disk & cache cleanup actions** (`temp`, `wu_cache`, `delivery_opt`, `thumbs_icons`, `wer_dumps`, `browsers` with opt-in cookies/history, `app_caches`, `recycle`, `old_profiles`, `winold` double-confirm, `dism`) with `[ SCAN ALL ]`, byte estimates, and locked-file skipping |
 | **`[07]` Lab Policy** | `Ctrl+7` | **8 ordered campus standard tasks** (`wallpaper`, `lockscreen`, `desktop`, `taskbar`, `nosleep`, `startup_task`, `shutdown_task`, `gpu_restart`) with `Check \| Apply \| Persist \| Remove` modes, SYSTEM scheduled tasks, drift detection, and default Windows wallpaper fallback |
 | **`[08]` AI Lab** | `Ctrl+8` | **6 tabs:** NVIDIA GPU/CUDA PyTorch compatibility matrix, Python/Conda detection (excludes Windows Store stubs), 5 venv templates + smoke tests (`ml_basic`, `dl_cpu`, `dl_cuda`, `nlp`, `cv`), Ollama/LM Studio status, WSL2 & Docker, and 6 course profiles |
@@ -47,7 +47,7 @@
 - **Domain & UAC Check (`diag_domain.ps1`):** Checks AD/Workgroup membership and exact UAC credential formats, DNS/DC reachability (TCP `53/88/389/445`), `NETLOGON` errors (last 14 days) & trust health, Kerberos clock skew (`w32tm /stripchart`), and local break-glass admins via ADSI `WinNT://`.
 - **Domain Trust Repair (`repair_domain_trust.ps1`):** In-place secure channel repair (0 reboots), optional Workgroup fallback guarded by a **local-admin lockout check**, and Workgroup → Domain rejoin pre-filled from `last_domain.json` (domain name only, zero credentials stored).
 - **Enable Existing Local Admin (`repair_enable_local_admin.ps1`):** Re-enables an existing disabled/locked local account via ADSI (never creates a new account) with optional password reset via `stdin` and undo support.
-- **GPU & Drivers Check + Repair (`diag_drivers.ps1`, `repair_gpu_drivers.ps1`):** Identifies Intel (`VEN_8086`), AMD (`VEN_1002`), and NVIDIA (`VEN_10DE`) GPUs via PCI IDs even when Windows falls back to `Microsoft Basic Display Adapter`; checks resolution/DPI scaling and tests 7 official vendor hosts in parallel. Repairs by re-enabling adapters, installing offline USB/Campus UNC/HTTP `.zip` or `catalog.json` `.inf` packs (optional SHA-256 verification), rescanning the Driver Store, and falling back to Windows Update.
+- **GPU & Drivers Check + Repair (`diag_drivers.ps1`, `repair_gpu_drivers.ps1`):** Identifies Intel (`VEN_8086`), AMD (`VEN_1002`), and NVIDIA (`VEN_10DE`) GPUs via PCI IDs even when Windows falls back to `Microsoft Basic Display Adapter`; checks resolution/DPI scaling and tests 7 official vendor hosts in parallel. **Fix Graphics Drivers (Intel / AMD / NVIDIA)** re-enables disabled adapters, installs offline USB/UNC (`.inf`/`.cab`) or GitHub Release / Campus URL packs (optional SHA-256 verification), auto-fetches from **Microsoft Update Catalog** by PCI ID (`.cab`), falls back to Windows Update, and provides working mirror & GitHub links.
 
 ### Headless CLI Mode
 
@@ -115,7 +115,7 @@ flowchart TD
 6. **Offscreen A4 PDF Reporting (`src/main/main.js`, `src/main/engine.js`):**
    `buildReportHtml()` generates XSS-safe print-styled HTML (`escapeHtml()`), and a hidden offscreen `BrowserWindow` prints directly to A4 PDF via `webContents.printToPDF()`.
 7. **Automated Testing (`test/`):**
-   **66 Node.js (`node:test`) tests** across 10 files (pure unit tests, PowerShell AST syntax checks, live safe diagnostics, isolated sandbox cleanup/VSS/policy-unlock round-trips, `stdin` credential non-leak tests, and headless Electron CLI tests) plus PowerShell Pester tests in `test/common.Tests.ps1`.
+   **70 Node.js (`node:test`) tests** across 10 files (pure unit tests, PowerShell AST syntax checks, live safe diagnostics, isolated sandbox cleanup/VSS/policy-unlock round-trips, `stdin` credential non-leak tests, and headless Electron CLI tests) plus PowerShell Pester tests in `test/common.Tests.ps1`.
 
 ---
 
@@ -125,12 +125,12 @@ flowchart TD
 IT_Tool_Kit/
 ├── .github/                  # CODEOWNERS, Issue/PR templates, Windows CI workflow
 ├── assets/fonts/             # Bundled Inter & JetBrains Mono fonts (SIL OFL 1.1)
-├── catalog/                  # actions.json (50), apps.json (37), presets.json (6), cleanup_tasks.json (8), envs/
+├── catalog/                  # actions.json (50), apps.json (41), presets.json (6), cleanup_tasks.json (8), envs/
 ├── scripts/                  # 80 PowerShell 5.1 scripts + 5 Python AI smoke tests + common/ + labcleanup/
 ├── src/
 │   ├── main/                 # main.js, engine.js, cli.js, preload.js
 │   └── renderer/             # index.html, styles.css, app.js
-├── test/                     # 10 Node.js test suites (66 tests) + common.Tests.ps1 (Pester)
+├── test/                     # 10 Node.js test suites (70 tests) + common.Tests.ps1 (Pester)
 ├── tools/                    # generate_integrity.js (SHA-256 manifest builder)
 ├── integrity.json            # SHA-256 hashes for all 98 files in scripts/ and catalog/
 └── package.json              # Scripts, metadata, and electron-builder portable config
@@ -163,7 +163,7 @@ npm start
 
 ```powershell
 npm run test:unit    # Fast pure unit tests
-npm test             # Full 66-test Node.js suite (--test-concurrency=2)
+npm test             # Full 70-test Node.js suite (--test-concurrency=2)
 npm run integrity    # Regenerate integrity.json after editing scripts/ or catalog/
 npm run build        # Regenerate integrity.json and output dist/ITToolkit.exe
 ```

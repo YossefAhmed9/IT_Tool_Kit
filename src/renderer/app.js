@@ -953,6 +953,29 @@ function renderDiagTests() {
   }
 }
 
+function linkifyText(raw) {
+  const escaped = escapeHtml(raw);
+  return escaped.replace(/(https?:\/\/[^\s<>"'()]+)/g, (match) => {
+    let url = match;
+    let trail = '';
+    while (url.length > 0 && /[.,;:]$/.test(url)) {
+      trail = url.slice(-1) + trail;
+      url = url.slice(0, -1);
+    }
+    return `<a href="#" class="ext-link" data-ext-url="${url}">${url}</a>${trail}`;
+  });
+}
+
+document.addEventListener('click', (e) => {
+  const a = e.target && e.target.closest ? e.target.closest('a.ext-link') : null;
+  if (!a) return;
+  e.preventDefault();
+  const url = a.dataset.extUrl;
+  if (url && window.ittoolkit && window.ittoolkit.system && window.ittoolkit.system.openExternal) {
+    window.ittoolkit.system.openExternal(url);
+  }
+});
+
 function renderDiagDetail(t) {
   const card = $('diag-detail');
   if (!t) { card.classList.add('hidden'); return; }
@@ -968,7 +991,7 @@ function renderDiagDetail(t) {
 
   const msgs = Array.isArray(t.messages) ? t.messages : [];
   const msgsHtml = msgs.length
-    ? `<div class="kv-label" style="margin-top:6px;">Messages</div><div class="pre-box">${msgs.map((m) => `• ${escapeHtml(m)}`).join('\n')}</div>`
+    ? `<div class="kv-label" style="margin-top:6px;">Messages</div><div class="pre-box">${msgs.map((m) => `• ${linkifyText(m)}`).join('\n')}</div>`
     : '';
 
   const integrityBlocked = Boolean(state.integrity && !state.integrity.ok);
@@ -1087,7 +1110,7 @@ function renderRepairs() {
             lines.push(...res.changed.map((c) => `• [${c.type}] ${c.target} -> ${c.after}`));
           }
           if (Array.isArray(res.messages) && res.messages.length > 0) lines.push(...res.messages);
-          outEl.textContent = lines.filter(Boolean).join('\n');
+          outEl.innerHTML = linkifyText(lines.filter(Boolean).join('\n'));
         }
         return;
       }
@@ -1222,7 +1245,7 @@ function renderRepairs() {
       if (Array.isArray(res.messages) && res.messages.length > 0) {
         lines.push(...res.messages);
       }
-      outEl.textContent = lines.filter(Boolean).join('\n');
+      outEl.innerHTML = linkifyText(lines.filter(Boolean).join('\n'));
 
       showToast(`${r.name} (${mode}): ${res.summary}`, res.status === 'ok' ? 'success' : 'warning');
       if (res.data && res.data.restartRequired && mode === 'Apply') $('restart-banner').classList.remove('hidden');

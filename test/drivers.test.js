@@ -65,9 +65,16 @@ test('diag_drivers.ps1 returns all 5 tests including Intel/AMD vendor, resolutio
   }
 
   const sourcesTest = res.data.tests.find((x) => x.id === 'drv_sources');
-  for (const key of ['windows_update', 'ms_catalog', 'intel', 'amd', 'dell', 'hp', 'lenovo']) {
+  for (const key of [
+    'windows_update', 'ms_catalog', 'intel', 'amd', 'dell', 'hp', 'lenovo',
+    'github', 'github_api', 'github_raw', 'github_cdn',
+    'techpowerup', 'majorgeeks', 'station_drivers', 'sourceforge',
+  ]) {
     assert.equal(typeof sourcesTest.data.endpoints[key], 'boolean', `Missing boolean endpoint ${key}`);
   }
+  assert.equal(typeof sourcesTest.data.officialReachable, 'boolean');
+  assert.equal(typeof sourcesTest.data.mirrorReachable, 'boolean');
+  assert.equal(typeof sourcesTest.data.githubReachable, 'boolean');
 });
 
 test('repair_gpu_drivers.ps1 Preview and Undo obey unified lifecycle contract', async () => {
@@ -151,4 +158,114 @@ test('headless Electron CLI runs diag_drivers and repair_gpu_drivers Preview cle
   const prevJson = JSON.parse(prevRes.stdout.trim().split(/\r?\n/).pop());
   assert.equal(prevJson.id, 'repair_gpu_drivers');
   assert.ok(Array.isArray(prevJson.changed) && prevJson.changed.length >= 1);
+});
+
+test('repair_gpu_drivers.ps1 Preview returns mirrorLinks, githubTools, detects .cab packs, and handles GitHub repo DriverSource', async () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ittoolkit-gpu-cab-'));
+  try {
+    fs.mkdirSync(path.join(sandbox, 'drivers', 'intel'), { recursive: true });
+    fs.writeFileSync(path.join(sandbox, 'drivers', 'intel', 'sample.cab'), 'cab-stub');
+
+    const engine = makeEngine(REPO_ROOT);
+    const res = await engine.runScript('repair_gpu_drivers.ps1', [
+      '-Mode', 'Preview',
+      '-DriversRoot', sandbox,
+      '-DriverSource', 'https://github.com/lostindark/DriverStoreExplorer',
+    ], 60000, null, { silent: true });
+
+    assert.ok(['ok', 'warn'].includes(res.status), res.summary);
+    assert.equal(res.data.offlineCabCounts.intel, 1);
+    assert.equal(res.data.hasOfflineDrivers, true);
+    assert.ok(Array.isArray(res.data.mirrorLinks) && res.data.mirrorLinks.length >= 3);
+    assert.ok(Array.isArray(res.data.githubTools) && res.data.githubTools.length === 4);
+
+    const mirrorUrls = res.data.mirrorLinks.map((m) => m.url).join('\n');
+    assert.ok(mirrorUrls.includes('techpowerup.com'));
+    assert.ok(mirrorUrls.includes('majorgeeks.com'));
+    assert.ok(mirrorUrls.includes('station-drivers.com'));
+    assert.ok(mirrorUrls.includes('sourceforge.net'));
+
+    const ghUrls = res.data.githubTools.map((g) => g.url).join('\n');
+    assert.ok(ghUrls.includes('OpenDriverUpdater/OpenDriverUpdater'));
+    assert.ok(ghUrls.includes('lostindark/DriverStoreExplorer'));
+    assert.ok(ghUrls.includes('HawaiiBeach/TinyNvidiaUpdateChecker'));
+    assert.ok(ghUrls.includes('GSDragoon/RadeonSoftwareSlimmer'));
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test('catalog/apps.json loads cleanly with all 4 GitHub driver tools under Drivers', () => {
+  const engine = makeEngine(REPO_ROOT);
+  const cat = engine.loadCatalog();
+  assert.deepEqual(cat.errors, {});
+  const ids = [
+    'open_driver_updater',
+    'driver_store_explorer',
+    'tiny_nvidia_updater',
+    'radeon_software_slimmer',
+  ];
+  for (const id of ids) {
+    const app = cat.apps.find((a) => a.id === id);
+    assert.ok(app, `Missing GitHub driver tool in catalog: ${id}`);
+    assert.equal(app.category, 'Drivers');
+    assert.equal(app.installers[0].method, 'url');
+    assert.ok(app.installers[0].url.startsWith('https://github.com/'));
+  }
+});
+
+test('install_run.ps1 extracts .zip and stages --copy-portable .exe cleanly for -Method url', async () => {
+  const psExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ittoolkit-inst-url-'));
+  try {
+    const zipSrcDir = path.join(sandbox, 'zip_src');
+    const zipFile = path.join(sandbox, 'tool.zip');
+    const zipDest = path.join(sandbox, 'zip_out');
+    fs.mkdirSync(zipSrcDir, { recursive: true });
+    fs.writeFileSync(path.join(zipSrcDir, 'hello.txt'), 'zip-ok');
+
+    const comp = spawnSync(psExe, [
+      '-NoProfile', '-NonInteractive', '-Command',
+      `Compress-Archive -Path '${zipSrcDir}\\*' -DestinationPath '${zipFile}' -Force`,
+    ], { encoding: 'utf8', windowsHide: true });
+    assert.equal(comp.status, 0, comp.stderr);
+
+    const engine = makeEngine(REPO_ROOT);
+    const zipRes = await engine.runScript('install_run.ps1', [
+      '-Method', 'url', '-Scope', 'user', '-File', zipFile, '-Dest', zipDest, '-AppId', 'ziptest',
+    ], 30000, null, { silent: true });
+    assert.equal(zipRes.status, 'ok', zipRes.summary);
+    assert.equal(fs.readFileSync(path.join(zipDest, 'hello.txt'), 'utf8'), 'zip-ok');
+
+    const exeFile = path.join(sandbox, 'tinytest_MyTool.exe');
+    const exeDest = path.join(sandbox, 'exe_out');
+    fs.writeFileSync(exeFile, 'exe-stub');
+    const exeRes = await engine.runScript('install_run.ps1', [
+      '-Method', 'url', '-Scope', 'user', '-File', exeFile, '-Args', '--copy-portable', '-Dest', exeDest, '-AppId', 'tinytest',
+    ], 30000, null, { silent: true });
+    assert.equal(exeRes.status, 'ok', exeRes.summary);
+    assert.equal(fs.readFileSync(path.join(exeDest, 'MyTool.exe'), 'utf8'), 'exe-stub');
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test('PowerShell AST parser reports 0 syntax errors on modified driver/installer scripts and integrity passes', () => {
+  const psExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const files = ['diag_drivers.ps1', 'repair_gpu_drivers.ps1', 'install_run.ps1'].map((f) => path.join(REPO_ROOT, 'scripts', f));
+  const listExpr = files.map((f) => `'${f.replace(/'/g, "''")}'`).join(',');
+  const ps = `
+    $errs = @()
+    foreach ($f in @(${listExpr})) {
+      $t = $null; $pe = $null
+      [void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$t, [ref]$pe)
+      foreach ($e in $pe) { $errs += ($f + ':' + $e.Extent.StartLineNumber + ': ' + $e.Message) }
+    }
+    if ($errs.Count -gt 0) { Write-Output ($errs -join [Environment]::NewLine); exit 1 }
+    Write-Output 'OK'
+  `;
+  const r = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  const engine = makeEngine(REPO_ROOT);
+  assert.equal(engine.verifyIntegrity().ok, true);
 });

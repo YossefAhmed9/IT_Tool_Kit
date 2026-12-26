@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('ittoolkit', {
     getMetrics: () => ipcRenderer.invoke('system:metrics'),
     elevate: () => ipcRenderer.invoke('system:elevate'),
     openPath: (p) => ipcRenderer.invoke('system:openPath', p),
+    openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
     openFolder: (kindOrPath) => ipcRenderer.invoke('system:openFolder', kindOrPath),
   },
   catalog: {

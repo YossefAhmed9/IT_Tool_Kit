@@ -24,7 +24,7 @@ Complete inventory of every feature currently built in **IT Toolkit** (`dist/ITT
 - **Quick Actions:** Install Preset, Full Scan, Check Lab Policy, and New Report.
 
 ### `[02]` Install
-- **37-app catalog** (`catalog/apps.json`) organized across 9 categories (`AI & Data Science`: 12, `Development`: 8, `Utilities`: 4, `Drivers`: 3, `System & Hardware`: 3, `Browsers`: 2, `Office & PDF`: 2, `Runtimes`: 2, `Media`: 1) plus `Campus Software` for auto-discovered local installers.
+- **41-app catalog** (`catalog/apps.json`) organized across 9 categories (`AI & Data Science`: 12, `Development`: 8, `Drivers`: 7, `Utilities`: 4, `System & Hardware`: 3, `Browsers`: 2, `Office & PDF`: 2, `Runtimes`: 2, `Media`: 1) plus `Campus Software` for auto-discovered local installers. `Drivers` includes 4 GitHub driver tools (`OpenDriverUpdater`, `Driver Store Explorer / RAPR`, `TinyNvidiaUpdateChecker`, `Radeon Software Slimmer`).
 - **6 built-in presets** (`catalog/presets.json`): `AI Lab Standard` (8), `AI Lab GPU` (11), `Data Science` (12), `LLM Workshop` (12), `General Lab` (9), `Tech Utilities` (7), plus custom user presets (`config/user_presets.json`).
 - **Auto-discovery of local files:** Detects offline `.exe`/`.msi` installers under `installers/` and portable `.zip` archives under `portable/`.
 - **Install queue safeguards:** Dependency ordering, runtimes-first sorting, live per-app progress, cancel button, SHA-256 hash verification, **2 GB free-space guard**, and **Offline Mode** support.
@@ -46,7 +46,7 @@ Complete inventory of every feature currently built in **IT Toolkit** (`dist/ITT
 Dynamically rendered from `catalog/actions.json` (**19 actions**) with risk badges (`SAFE` / `CAUTION` / `DESTRUCTIVE`), `ADMIN` / `RP` badges, **`[ PREVIEW ]`**, **`[ RUN ]`**, and **`[ UNDO ]`**:
 - **Domain Trust Repair** (`repair_domain_trust.ps1`): DNS flush, DC check, clock sync, in-place secure channel repair (0 reboots), `stdin`-only credential modal, lockout-guarded optional Workgroup unjoin, and `last_domain.json` rejoin pre-fill.
 - **Enable Existing Local Admin** (`repair_enable_local_admin.ps1`): Re-enables an existing disabled/locked local account via ADSI (never creates a new user), with optional password update via `stdin` and undo support.
-- **Fix Graphics Drivers (Intel / AMD)** (`repair_gpu_drivers.ps1`): Re-enables disabled display adapters, installs offline USB or Campus UNC/HTTP `.zip` / `catalog.json` `.inf` packs (optional SHA-256 verification), rescans Driver Store, and falls back to Windows Update.
+- **Fix Graphics Drivers (Intel / AMD / NVIDIA)** (`repair_gpu_drivers.ps1`): Re-enables disabled display adapters, installs offline USB/UNC (`.inf`/`.cab`) or GitHub Release / Campus URL packs (optional SHA-256 verification), auto-fetches from **Microsoft Update Catalog** by PCI ID (`.cab`), falls back to Windows Update, and provides working mirror & GitHub links.
 - **Windows Policy & Restriction Unlocker** (`internals_policy_unlock.ps1`): Scans and reversibly removes disabled Task Manager, Regedit, CMD, Explorer, Windows Update, Defender policy lockouts, and IFEO debugger hijacks.
 - **15 additional system & service repairs:** `sfc`, `dism`, `net_reset`, `dns_flush`, `wu_reset`, `reset_spooler`, `reset_audio`, `reset_store_cache`, `reset_icon_search`, `reset_gpo`, `reset_office_repair`, `reset_browser`, `wmi_repair`, `time_sync`, `chkdsk_schedule`.
 
@@ -120,6 +120,6 @@ Six utility scripts under `scripts/` obey the `common.ps1` contract and are read
 ---
 
 ## 6. Automated Tests
-- **66 Node.js (`node:test`) tests** across 10 files: `domain.test.js`, `drivers.test.js`, `engine.test.js`, `health_score.test.js`, `internals.test.js`, `labcleanup.test.js`, `phase0.test.js`, `phase1.test.js`, `scripts.test.js`, `storage.test.js`.
+- **70 Node.js (`node:test`) tests** across 10 files: `domain.test.js`, `drivers.test.js`, `engine.test.js`, `health_score.test.js`, `internals.test.js`, `labcleanup.test.js`, `phase0.test.js`, `phase1.test.js`, `scripts.test.js`, `storage.test.js`.
 - **PowerShell Pester tests:** `test/common.Tests.ps1`.
 - **CI:** `.github/workflows/ci.yml` runs PowerShell 5.1 AST checks, manifest & integrity checks, unit tests, and Windows integration tests on `windows-latest`.

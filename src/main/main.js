@@ -74,6 +74,11 @@ function registerIpc() {
     return ok;
   });
   ipcMain.handle('system:openPath', (_e, targetPath) => shell.openPath(targetPath));
+  ipcMain.handle('system:openExternal', (_e, rawUrl) => {
+    const url = String(rawUrl || '').trim();
+    if (!/^https?:\/\//i.test(url)) return false;
+    return shell.openExternal(url).then(() => true).catch(() => false);
+  });
   ipcMain.handle('system:openFolder', (_e, kindOrPath) => {
     const known = {
       logs: path.join(engine.writableRoot, 'logs'),
