@@ -107,15 +107,17 @@ try {
                 $rc = Get-StorageReliabilityCounter -PhysicalDisk $pd -ErrorAction Stop
                 if ($rc) {
                     $smartAvailable = $true
-                    $smart.temperature = $rc.Temperature
-                    $smart.wear = $rc.Wear
+                    $validTemp = ($null -ne $rc.Temperature -and $rc.Temperature -gt 0 -and $rc.Temperature -le 125)
+                    $validWear = ($null -ne $rc.Wear -and $rc.Wear -ge 0 -and $rc.Wear -le 100)
+                    $smart.temperature = if ($validTemp) { $rc.Temperature } else { $null }
+                    $smart.wear = if ($validWear) { $rc.Wear } else { $null }
                     $smart.powerOnHours = $rc.PowerOnHours
                     $smart.readErrorsTotal = $rc.ReadErrorsTotal
                     $smart.writeErrorsTotal = $rc.WriteErrorsTotal
                     $smart.readErrorsUncorrected = $rc.ReadErrorsUncorrected
                     $smart.flushLatencyMax = $rc.FlushLatencyMax
 
-                    if ($null -ne $rc.Wear) {
+                    if ($validWear) {
                         if ($rc.Wear -ge 95) {
                             $overall = 'fail'
                             $diskWarnings += "Disk $num ($model) SSD wear critical: $($rc.Wear)%"
@@ -124,7 +126,7 @@ try {
                             $diskWarnings += "Disk $num ($model) SSD wear high: $($rc.Wear)%"
                         }
                     }
-                    if ($null -ne $rc.Temperature) {
+                    if ($validTemp) {
                         if ($rc.Temperature -ge 70) {
                             $overall = 'fail'
                             $diskWarnings += "Disk $num ($model) temperature critical: $($rc.Temperature) C"

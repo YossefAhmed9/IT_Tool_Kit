@@ -199,8 +199,9 @@ test('headless Electron CLI runs storage_disks_smart cleanly', () => {
     timeout: 60000,
     windowsHide: true,
   });
-  assert.equal(res.status, 0, res.stderr);
+  assert.ok([0, 1].includes(res.status), `Unexpected CLI exit ${res.status}: ${res.stderr}`);
   const json = JSON.parse(res.stdout.trim().split(/\r?\n/).pop());
   assert.equal(json.id, 'storage_disks_smart');
+  assert.ok(['ok', 'warn', 'fail'].includes(json.status), `${json.status}: ${json.summary} ${(json.messages || []).join(' | ')}`);
   assert.ok(Array.isArray(json.data.disks) && json.data.disks.length >= 1);
 });

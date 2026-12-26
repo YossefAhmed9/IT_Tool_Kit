@@ -15,6 +15,36 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 . (Join-Path $PSScriptRoot 'common\common.ps1')
 
+function Expand-ZipArchiveSafe {
+    param(
+        [Parameter(Mandatory = $true)][string]$ZipPath,
+        [Parameter(Mandatory = $true)][string]$DestinationPath
+    )
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $destFull = [System.IO.Path]::GetFullPath($DestinationPath).TrimEnd('\') + '\'
+    New-Item -ItemType Directory -Force -Path $destFull | Out-Null
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $rel = ($entry.FullName -replace '/', '\').TrimStart('\')
+            if ([string]::IsNullOrWhiteSpace($rel)) { continue }
+            $targetPath = [System.IO.Path]::GetFullPath((Join-Path $destFull $rel))
+            if (-not $targetPath.StartsWith($destFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "Unsafe zip entry path: $($entry.FullName)"
+            }
+            if ($entry.FullName.EndsWith('/') -or $entry.FullName.EndsWith('\') -or [string]::IsNullOrEmpty($entry.Name)) {
+                New-Item -ItemType Directory -Force -Path $targetPath | Out-Null
+            } else {
+                $parent = Split-Path -Parent $targetPath
+                if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $targetPath, $true)
+            }
+        }
+    } finally {
+        $zip.Dispose()
+    }
+}
+
 try {
     if ($Scope -eq 'machine' -and -not (Test-IsAdmin)) {
         Write-Result -Id 'install_run' -Status 'needs_admin' -Summary 'Administrator privileges required' -Data @{ exitCode = -1 } -Messages @('ADMIN-LOCKED')
@@ -66,7 +96,7 @@ try {
             $targetDir = if ($Dest) { [Environment]::ExpandEnvironmentVariables($Dest) } else { Join-Path $env:LOCALAPPDATA "ITToolkitApps\$AppId" }
             Write-Progress2 -Percent 40 -Text "Extracting to $targetDir"
             New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-            Expand-Archive -LiteralPath $File -DestinationPath $targetDir -Force
+            Expand-ZipArchiveSafe -ZipPath $File -DestinationPath $targetDir
             if ($Shortcut) {
                 $exe = Get-ChildItem -Path $targetDir -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
                 if ($exe) {
@@ -131,7 +161,7 @@ try {
         $targetDir = if ($Dest) { [Environment]::ExpandEnvironmentVariables($Dest) } else { Join-Path $env:LOCALAPPDATA "ITToolkitApps\$AppId" }
         Write-Progress2 -Percent 30 -Text "Extracting to $targetDir"
         New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-        Expand-Archive -LiteralPath $File -DestinationPath $targetDir -Force
+        Expand-ZipArchiveSafe -ZipPath $File -DestinationPath $targetDir
         if ($Shortcut) {
             $exe = Get-ChildItem -Path $targetDir -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($exe) {

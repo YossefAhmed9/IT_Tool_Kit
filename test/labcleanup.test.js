@@ -85,7 +85,7 @@ test('PowerShell AST parser reports 0 syntax errors across all scripts/labcleanu
 });
 
 test('Resolve-LabImageSource covers campus, default Windows fallback, 4K fallback, external precedence, and none', () => {
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ittoolkit-img-'));
+  const sandbox = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ittoolkit-img-')));
   try {
     const tkRoot = path.join(sandbox, 'tk');
     const extRoot = path.join(sandbox, 'ext');

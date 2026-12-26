@@ -226,7 +226,7 @@ test('install_run.ps1 extracts .zip and stages --copy-portable .exe cleanly for 
 
     const comp = spawnSync(psExe, [
       '-NoProfile', '-NonInteractive', '-Command',
-      `Compress-Archive -Path '${zipSrcDir}\\*' -DestinationPath '${zipFile}' -Force`,
+      `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${zipSrcDir}', '${zipFile}')`,
     ], { encoding: 'utf8', windowsHide: true });
     assert.equal(comp.status, 0, comp.stderr);
 
@@ -234,7 +234,7 @@ test('install_run.ps1 extracts .zip and stages --copy-portable .exe cleanly for 
     const zipRes = await engine.runScript('install_run.ps1', [
       '-Method', 'url', '-Scope', 'user', '-File', zipFile, '-Dest', zipDest, '-AppId', 'ziptest',
     ], 30000, null, { silent: true });
-    assert.equal(zipRes.status, 'ok', zipRes.summary);
+    assert.equal(zipRes.status, 'ok', `${zipRes.summary}: ${(zipRes.messages || []).join(' | ')}`);
     assert.equal(fs.readFileSync(path.join(zipDest, 'hello.txt'), 'utf8'), 'zip-ok');
 
     const exeFile = path.join(sandbox, 'tinytest_MyTool.exe');
@@ -243,7 +243,7 @@ test('install_run.ps1 extracts .zip and stages --copy-portable .exe cleanly for 
     const exeRes = await engine.runScript('install_run.ps1', [
       '-Method', 'url', '-Scope', 'user', '-File', exeFile, '-Args', '--copy-portable', '-Dest', exeDest, '-AppId', 'tinytest',
     ], 30000, null, { silent: true });
-    assert.equal(exeRes.status, 'ok', exeRes.summary);
+    assert.equal(exeRes.status, 'ok', `${exeRes.summary}: ${(exeRes.messages || []).join(' | ')}`);
     assert.equal(fs.readFileSync(path.join(exeDest, 'MyTool.exe'), 'utf8'), 'exe-stub');
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
