@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-unit:
+    name: Syntax, Manifest, Integrity & Unit Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: PowerShell 5.1 AST syntax check
+        shell: powershell
+        run: |
+          $files = Get-ChildItem -Path scripts -Recurse -Filter *.ps1 | Select-Object -ExpandProperty FullName
+          $errors = @()
+          foreach ($f in $files) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$tokens, [ref]$parseErrors)
+            foreach ($e in $parseErrors) {
+              $errors += "${f}:$($e.Extent.StartLineNumber): $($e.Message)"
+            }
+          }
+          if ($errors.Count -gt 0) {
+            Write-Output ($errors -join [Environment]::NewLine)
+            exit 1
+          }
+          Write-Output "PowerShell 5.1 AST OK ($($files.Count) scripts)"
+
+      - name: Validate actions manifest and integrity.json
+        run: >
+          node -e "
+          const { ToolkitEngine } = require('./src/main/engine');
+          const e = new ToolkitEngine({ isPackaged: false, execPath: process.execPath, resourcesPath: process.cwd() });
+          const m = e.loadActions();
+          const i = e.verifyIntegrity();
+          console.log({ actions: m.actions.length, manifestErrors: m.errors, integrityOk: i.ok, checkedCount: i.checkedCount, mismatches: i.mismatches, missing: i.missing, extra: i.extra });
+          if (m.errors.length > 0 || !i.ok) process.exit(1);
+          "
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+  integration-windows:
+    name: Windows Integration Suite
+    needs: validate-and-unit
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Windows integration tests
+        run: >-
+          node --test --test-concurrency=2
+          test/phase0.test.js
+          test/phase1.test.js
+          test/scripts.test.js
+          test/domain.test.js
+          test/drivers.test.js
+          test/internals.test.js
+          test/storage.test.js
+          test/labcleanup.test.js

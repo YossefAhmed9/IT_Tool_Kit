@@ -1,0 +1,39 @@
+name: New Catalog App or Action
+description: Propose a new software entry/preset for catalog/apps.json or a new PowerShell action for catalog/actions.json.
+title: "[Catalog/Action]: "
+labels: ["enhancement", "help wanted"]
+body:
+  - type: dropdown
+    id: entry_type
+    attributes:
+      label: Proposal Type
+      options:
+        - Software Catalog App (catalog/apps.json)
+        - Software Preset (catalog/presets.json)
+        - PowerShell Action (catalog/actions.json)
+        - Diagnostic Check (scripts/diag_*.ps1)
+    validations:
+      required: true
+  - type: input
+    id: name_and_id
+    attributes:
+      label: Name & Suggested ID
+      placeholder: e.g. Wireshark (wireshark)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Verified Details
+      description: |
+        For apps: official winget ID, HTTPS installer URL (if any), registry DisplayName glob, and executable path.
+        For actions: category, risk level, needsAdmin, Preview/Undo support, and PowerShell commands/APIs used.
+        Please only include verified IDs and URLs.
+    validations:
+      required: true
+  - type: checkboxes
+    id: volunteer
+    attributes:
+      label: Volunteering
+      options:
+        - label: I would like to submit a PR for this entry.

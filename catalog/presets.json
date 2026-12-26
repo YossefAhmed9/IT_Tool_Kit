@@ -1,0 +1,46 @@
+{
+  "presets": [
+    {
+      "id": "ai_lab_standard",
+      "name": "AI Lab Standard",
+      "description": "Core Python, Git, VS Code, browser, and utilities for AI labs.",
+      "apps": ["python312", "miniconda", "vscode", "git", "sevenzip", "notepadpp", "chrome", "vcredist"],
+      "envTemplates": ["ml_basic"]
+    },
+    {
+      "id": "ai_lab_gpu",
+      "name": "AI Lab GPU",
+      "description": "AI Lab Standard plus NVIDIA Driver, CUDA Toolkit, and cuDNN.",
+      "apps": ["python312", "miniconda", "vscode", "git", "sevenzip", "notepadpp", "chrome", "vcredist", "nvidia_driver", "cuda", "cudnn"],
+      "envTemplates": ["dl_cuda"]
+    },
+    {
+      "id": "data_science",
+      "name": "Data Science",
+      "description": "AI Lab Standard plus R, RStudio, Orange, and KNIME.",
+      "apps": ["python312", "miniconda", "vscode", "git", "sevenzip", "notepadpp", "chrome", "vcredist", "r_base", "rstudio", "orange", "knime"],
+      "envTemplates": ["ml_basic"]
+    },
+    {
+      "id": "llm_workshop",
+      "name": "LLM Workshop",
+      "description": "AI Lab Standard plus Ollama, LM Studio, WSL2, and Docker.",
+      "apps": ["python312", "miniconda", "vscode", "git", "sevenzip", "notepadpp", "chrome", "vcredist", "ollama", "lmstudio", "wsl2", "docker"],
+      "envTemplates": ["nlp"]
+    },
+    {
+      "id": "general_lab",
+      "name": "General Lab",
+      "description": "Standard browsers, PDF viewers, media, utilities, and runtimes.",
+      "apps": ["chrome", "firefox", "sevenzip", "notepadpp", "vlc", "sumatra", "acrobat", "vcredist", "dotnet_desktop8"],
+      "envTemplates": []
+    },
+    {
+      "id": "tech_utilities",
+      "name": "Tech Utilities",
+      "description": "IT diagnostics, disk analysis, and system utilities.",
+      "apps": ["sysinternals", "hwinfo", "crystaldiskinfo", "windirstat", "everything", "sevenzip", "notepadpp"],
+      "envTemplates": []
+    }
+  ]
+}

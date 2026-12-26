@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "protectedPaths": [
+    "C:\\ProgramData\\LabCleanup",
+    "C:\\AIEnvs"
+  ],
+  "protectedUsers": [
+    "Administrator",
+    "DefaultAccount",
+    "Guest",
+    "WDAGUtilityAccount",
+    "Public",
+    "Default",
+    "Default User",
+    "All Users"
+  ]
+}

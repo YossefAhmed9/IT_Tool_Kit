@@ -1,0 +1,15 @@
+--extra-index-url {{TORCH_INDEX}}
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+seaborn
+statsmodels
+xgboost
+lightgbm
+jupyterlab
+ipykernel
+torch
+torchvision
+torchaudio

@@ -1,0 +1,10 @@
+[
+  { "id": "wallpaper", "name": "Campus wallpaper", "script": "scripts/labcleanup/cleanup_wallpaper.ps1", "description": "Set and lock campus wallpaper (falls back to default Windows wallpaper)", "order": 1 },
+  { "id": "lockscreen", "name": "Campus lock screen", "script": "scripts/labcleanup/cleanup_lockscreen.ps1", "description": "Set lock screen (falls back to default Windows wallpaper) and block Spotlight override", "order": 2 },
+  { "id": "desktop", "name": "Desktop cleanup", "script": "scripts/labcleanup/cleanup_desktop.ps1", "description": "Move stray desktop items to ProgramData recycle folder", "order": 3 },
+  { "id": "taskbar", "name": "Taskbar reset", "script": "scripts/labcleanup/cleanup_taskbar.ps1", "description": "Restore standard lab taskbar layout", "order": 4 },
+  { "id": "nosleep", "name": "No sleep", "script": "scripts/labcleanup/cleanup_nosleep.ps1", "description": "Disable sleep, hibernate, and display timeout on AC/DC", "order": 5 },
+  { "id": "startup_task", "name": "Startup cleanup task", "script": "scripts/labcleanup/cleanup_startup_task.ps1", "description": "Register LabCleanup-Startup task as SYSTEM (full reset + GPU restart on every boot)", "order": 6 },
+  { "id": "shutdown_task", "name": "Shutdown cleanup task", "script": "scripts/labcleanup/cleanup_shutdown_task.ps1", "description": "Register LabCleanup-Shutdown event-triggered scheduled task", "order": 7 },
+  { "id": "gpu_restart", "name": "GPU driver restart", "script": "scripts/labcleanup/cleanup_gpu_restart.ps1", "description": "Restart display adapter driver after cleanup finishes and on startup", "order": 8 }
+]

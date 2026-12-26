@@ -1,0 +1,29 @@
+{
+  "retrievedOn": "2026-12-20",
+  "rows": [
+    {
+      "torchCudaTag": "cu118",
+      "minDriverWindows": "452.39",
+      "sourceUrl": "https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html",
+      "verified": true
+    },
+    {
+      "torchCudaTag": "cu124",
+      "minDriverWindows": "551.78",
+      "sourceUrl": "https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html",
+      "verified": true
+    },
+    {
+      "torchCudaTag": "cu126",
+      "minDriverWindows": "560.76",
+      "sourceUrl": "https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html",
+      "verified": true
+    },
+    {
+      "torchCudaTag": "cu128",
+      "minDriverWindows": "572.61",
+      "sourceUrl": "https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html",
+      "verified": true
+    }
+  ]
+}

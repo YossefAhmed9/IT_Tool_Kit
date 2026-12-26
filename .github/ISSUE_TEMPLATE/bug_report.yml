@@ -1,0 +1,74 @@
+name: Bug Report
+description: Report a crash, incorrect diagnostic/repair behavior, or UI issue in IT Toolkit.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please do **not** attach real passwords, domain secrets, or sensitive personal data.
+  - type: input
+    id: summary
+    attributes:
+      label: Short Summary
+      description: One-sentence description of what went wrong.
+      placeholder: e.g. diag_drivers reports unknown vendor on AMD Radeon RX 6600
+    validations:
+      required: true
+  - type: dropdown
+    id: windows_version
+    attributes:
+      label: Windows Version
+      options:
+        - Windows 11 x64
+        - Windows 10 x64
+        - Windows Server
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: windows_build
+    attributes:
+      label: Windows Build / Edition (optional)
+      placeholder: e.g. Windows 11 Pro 23H2 (22631)
+  - type: dropdown
+    id: elevation_state
+    attributes:
+      label: Execution / Elevation State
+      options:
+        - Standard User (asInvoker)
+        - Elevated Administrator
+        - Read-Only USB Drive
+        - Headless CLI Mode
+    validations:
+      required: true
+  - type: input
+    id: affected_area
+    attributes:
+      label: Affected Screen or Action ID
+      placeholder: e.g. [05] Repair / repair_gpu_drivers
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open IT Toolkit
+        2. Go to ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      placeholder: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Session Log or Audit Journal Excerpt (optional)
+      description: Paste any relevant lines from logs/*.log or logs/audit.jsonl (redact hostnames/usernames if needed).
+      render: text

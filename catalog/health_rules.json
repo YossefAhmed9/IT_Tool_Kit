@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "appId": "python312",
+      "checks": [
+        { "type": "command", "cmd": "py", "args": "-3.12 --version", "expectContains": "Python 3.12", "timeoutSec": 10 },
+        { "type": "crashHistory", "exeName": "python.exe", "days": 30 },
+        { "type": "outdated" }
+      ],
+      "fix": "reinstall"
+    },
+    {
+      "appId": "vscode",
+      "checks": [
+        { "type": "command", "cmd": "code", "args": "--version", "expectContains": ".", "timeoutSec": 10 },
+        { "type": "crashHistory", "exeName": "Code.exe", "days": 30 },
+        { "type": "outdated" }
+      ],
+      "fix": "reinstall"
+    },
+    {
+      "appId": "git",
+      "checks": [
+        { "type": "exeExists", "path": "C:\\Program Files\\Git\\cmd\\git.exe" },
+        { "type": "command", "cmd": "git", "args": "--version", "expectContains": "git version", "timeoutSec": 10 },
+        { "type": "crashHistory", "exeName": "git.exe", "days": 30 },
+        { "type": "outdated" }
+      ],
+      "fix": "reinstall"
+    },
+    {
+      "appId": "sevenzip",
+      "checks": [
+        { "type": "exeExists", "path": "C:\\Program Files\\7-Zip\\7z.exe" },
+        { "type": "crashHistory", "exeName": "7zFM.exe", "days": 30 },
+        { "type": "outdated" }
+      ],
+      "fix": "reinstall"
+    },
+    {
+      "appId": "vcredist",
+      "checks": [
+        { "type": "exeExists", "path": "C:\\Windows\\System32\\vcruntime140.dll" },
+        { "type": "exeExists", "path": "C:\\Windows\\System32\\msvcp140.dll" },
+        { "type": "outdated" }
+      ],
+      "fix": "reinstall"
+    }
+  ]
+}

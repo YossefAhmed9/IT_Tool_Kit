@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT Toolkit</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="boot-screen">
+    <div class="boot-box">
+      <div class="boot-logo mono">&gt;_ IT TOOLKIT</div>
+      <div id="boot-lines" class="mono"></div>
+      <div class="boot-hint mono">PRESS ANY KEY OR CLICK TO SKIP</div>
+    </div>
+  </div>
+
+  <div id="scanlines" class="hidden"></div>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-box">
+      <h2 id="confirm-title">CONFIRM</h2>
+      <p id="confirm-desc"></p>
+      <div id="confirm-cmd" class="cmd-box mono"></div>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="retro-btn">[ CANCEL ]</button>
+        <button id="confirm-run" class="retro-btn primary">[ RUN ]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Form / Preview Modal -->
+  <div id="form-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="form-modal-title">
+    <div class="modal-box modal-wide">
+      <h2 id="form-modal-title">DIALOG</h2>
+      <div id="form-modal-body"></div>
+      <div class="modal-actions">
+        <button id="form-modal-cancel" class="retro-btn">[ CANCEL ]</button>
+        <button id="form-modal-ok" class="retro-btn primary">[ OK ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell">
+    <header id="title-bar">
+      <span class="title-brand">&gt;_ IT TOOLKIT</span>
+      <span id="title-version" class="title-ver mono">v1.0.0</span>
+      <div id="busy-indicator" class="busy-pill hidden">
+        <span class="busy-dot"></span>
+        <span id="busy-text" class="mono">WORKING...</span>
+      </div>
+      <div class="window-controls">
+        <button id="btn-min" class="win-btn" title="Minimize" aria-label="Minimize">_</button>
+        <button id="btn-max" class="win-btn" title="Maximize" aria-label="Maximize">[]</button>
+        <button id="btn-close" class="win-btn close" title="Close" aria-label="Close">X</button>
+      </div>
+    </header>
+
+    <div id="top-bar">
+      <span id="pc-user" class="mono top-host">PC \ USER</span>
+      <span id="admin-badge" class="badge primary">USER</span>
+      <button id="btn-elevate" class="retro-btn primary compact">[ ELEVATE ]</button>
+      <button id="btn-uac-rescue" class="retro-btn compact hidden" title="Diagnose why UAC rejects credentials and how to elevate">[ CAN'T ELEVATE? ]</button>
+      <span id="readonly-badge" class="badge warning hidden">READ-ONLY USB</span>
+      <span id="offline-badge" class="badge warning hidden">OFFLINE MODE</span>
+      <span id="reboot-badge" class="badge warning hidden">REBOOT PENDING</span>
+      <span id="restart-banner" class="badge error hidden">RESTART REQUIRED</span>
+      <div class="top-right">
+        <span class="led-wrap" title="Internet connectivity"><span id="led-net" class="led"></span><span id="lbl-net">INTERNET</span></span>
+        <span class="led-wrap" title="Windows Package Manager availability"><span id="led-winget" class="led"></span><span>WINGET</span></span>
+      </div>
+    </div>
+
+    <div id="policy-banner" class="banner error hidden">SCRIPTS BLOCKED BY POLICY &mdash; SCRIPT-BASED FEATURES DISABLED</div>
+    <div id="integrity-banner" class="banner error hidden"></div>
+    <div id="catalog-banner" class="banner error hidden"></div>
+
+    <div id="main-area">
+      <nav id="sidebar" aria-label="Main navigation">
+        <div class="nav-list">
+          <button class="nav-item active" data-screen="dashboard" title="Dashboard (Ctrl+1)"><span class="nav-idx">[01]</span><span class="nav-label">Dashboard</span></button>
+          <button class="nav-item" data-screen="install" title="Install (Ctrl+2)"><span class="nav-idx">[02]</span><span class="nav-label">Install</span></button>
+          <button class="nav-item" data-screen="apps" title="Apps (Ctrl+3)"><span class="nav-idx">[03]</span><span class="nav-label">Apps</span></button>
+          <button class="nav-item" data-screen="diagnose" title="Diagnose (Ctrl+4)"><span class="nav-idx">[04]</span><span class="nav-label">Diagnose</span></button>
+          <button class="nav-item" data-screen="repair" title="Repair (Ctrl+5)"><span class="nav-idx">[05]</span><span class="nav-label">Repair</span></button>
+          <button class="nav-item" data-screen="disk_cleanup" title="Cleanup (Ctrl+6)"><span class="nav-idx">[06]</span><span class="nav-label">Cleanup</span></button>
+          <button class="nav-item" data-screen="cleanup" title="Lab Policy (Ctrl+7)"><span class="nav-idx">[07]</span><span class="nav-label">Lab Policy</span></button>
+          <button class="nav-item" data-screen="ai_lab" title="AI Lab (Ctrl+8)"><span class="nav-idx">[08]</span><span class="nav-label">AI Lab</span></button>
+          <button class="nav-item" data-screen="reports" title="Reports (Ctrl+9)"><span class="nav-idx">[09]</span><span class="nav-label">Reports</span></button>
+          <button class="nav-item" data-screen="logs" title="Logs (Ctrl+0)"><span class="nav-idx">[10]</span><span class="nav-label">Logs</span></button>
+          <button class="nav-item" data-screen="internals" title="Internals"><span class="nav-idx">[11]</span><span class="nav-label">Internals</span></button>
+          <button class="nav-item" data-screen="storage" title="Storage"><span class="nav-idx">[12]</span><span class="nav-label">Storage</span></button>
+          <button class="nav-item" data-screen="settings" title="Settings"><span class="nav-idx">[13]</span><span class="nav-label">Settings</span></button>
+        </div>
+        <button id="btn-sidebar-toggle" class="sidebar-toggle mono" title="Toggle sidebar" aria-label="Toggle sidebar">&lt;&lt; COLLAPSE</button>
+      </nav>
+
+      <main id="content">
+        <!-- 1. DASHBOARD -->
+        <section id="screen-dashboard" class="screen active">
+          <div class="screen-header">
+            <div>
+              <h1>DASHBOARD</h1>
+              <div class="screen-sub mono">SYSTEM OVERVIEW &amp; QUICK ACTIONS</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="dash-battery" class="badge info hidden">BAT --%</span>
+            <button id="btn-refresh-id" class="retro-btn">[ REFRESH ]</button>
+          </div>
+
+          <div id="gauge-row" class="gauge-grid">
+            <div class="retro-card gauge-card">
+              <div class="retro-card-header"><h3>CPU</h3><span id="g-cpu-led" class="led"></span></div>
+              <div class="retro-card-body">
+                <div id="g-cpu-val" class="gauge-num mono">--%</div>
+                <div id="g-cpu-bar" class="ascii-bar"></div>
+              </div>
+            </div>
+            <div class="retro-card gauge-card">
+              <div class="retro-card-header"><h3>RAM</h3><span id="g-ram-led" class="led"></span></div>
+              <div class="retro-card-body">
+                <div id="g-ram-val" class="gauge-num mono">--%</div>
+                <div id="g-ram-sub" class="kv-label mono">-- / -- GB</div>
+                <div id="g-ram-bar" class="ascii-bar"></div>
+              </div>
+            </div>
+            <div class="retro-card gauge-card">
+              <div class="retro-card-header"><h3>DISK C:</h3><span id="g-disk-led" class="led"></span></div>
+              <div class="retro-card-body">
+                <div id="g-disk-val" class="gauge-num mono">--%</div>
+                <div id="g-disk-sub" class="kv-label mono">-- GB free</div>
+                <div id="g-disk-bar" class="ascii-bar"></div>
+              </div>
+            </div>
+            <div class="retro-card gauge-card">
+              <div class="retro-card-header"><h3>GPU</h3><span class="led info"></span></div>
+              <div class="retro-card-body">
+                <div id="g-gpu-val" class="gpu-name mono">--</div>
+                <div id="g-gpu-sub" class="kv-label mono">Detecting adapter...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-actions">
+            <div class="preset-launch">
+              <select id="dash-preset-select" aria-label="Quick install preset">
+                <option value="">-- Install Preset --</option>
+              </select>
+              <button id="qa-install-preset" class="retro-btn">[ INSTALL PRESET ]</button>
+            </div>
+            <button id="qa-scan" class="retro-btn primary">[ FULL SCAN ]</button>
+            <button id="qa-cleanup" class="retro-btn">[ CHECK LAB POLICY ]</button>
+            <button id="qa-report" class="retro-btn">[ NEW REPORT ]</button>
+          </div>
+
+          <div class="two-col">
+            <div class="retro-card">
+              <div class="retro-card-header">
+                <h3>HEALTH SCORE</h3>
+                <span id="dash-score-badge" class="badge">NO SCAN</span>
+              </div>
+              <div class="retro-card-body score-row">
+                <div>
+                  <div id="dash-score" class="score-big">--</div>
+                  <div id="dash-score-label" class="kv-label mono">NO SCAN YET</div>
+                </div>
+                <div class="spacer"></div>
+                <button id="btn-dash-scan" class="retro-btn primary">[ RUN FULL SCAN ]</button>
+              </div>
+            </div>
+            <div class="retro-card">
+              <div class="retro-card-header">
+                <h3>LAB STANDARD</h3>
+                <span id="dash-cleanup-badge" class="badge">UNCHECKED</span>
+              </div>
+              <div class="retro-card-body score-row">
+                <div>
+                  <div id="dash-cleanup-count" class="score-big">0/8</div>
+                  <div id="dash-cleanup-bar" class="ascii-bar"></div>
+                </div>
+                <div class="spacer"></div>
+                <button id="btn-dash-cleanup" class="retro-btn">[ CHECK LAB POLICY ]</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>SYSTEM IDENTITY</h3></div>
+            <div id="identity-body" class="retro-card-body"><div class="mono muted">QUERYING SYSTEM...</div></div>
+          </div>
+
+          <div class="retro-card">
+            <div class="retro-card-header">
+              <h3>ALERTS (LAST SCAN)</h3>
+              <span id="dash-alerts-count" class="badge">0</span>
+            </div>
+            <div id="dash-alerts" class="retro-card-body">
+              <div class="empty-inline mono">No alerts yet. Click [ RUN FULL SCAN ] to inspect this PC.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. INSTALL -->
+        <section id="screen-install" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>INSTALL</h1>
+              <div class="screen-sub mono">SOFTWARE CATALOG &amp; OFFLINE INSTALLERS</div>
+            </div>
+            <div class="spacer"></div>
+            <input id="install-search" type="text" placeholder="Search apps or IDs..." />
+            <select id="install-preset-select" aria-label="Select preset"><option value="">-- Select Preset --</option></select>
+            <button id="btn-save-preset" class="retro-btn">[ SAVE AS PRESET ]</button>
+          </div>
+
+          <div class="install-layout">
+            <div id="install-categories" class="retro-card pane-card">
+              <div class="retro-card-header"><h3>CATEGORIES</h3></div>
+              <div id="cat-list" class="retro-card-body pane-scroll"></div>
+            </div>
+            <div class="retro-card pane-card">
+              <div class="retro-card-header">
+                <h3 id="install-catalog-title">CATALOG</h3>
+                <div class="inline-actions">
+                  <button id="btn-install-sel-visible" class="retro-btn compact">[ SELECT VISIBLE ]</button>
+                  <button id="btn-install-clear" class="retro-btn compact">[ CLEAR ]</button>
+                </div>
+              </div>
+              <div id="install-apps-list" class="retro-card-body pane-scroll"></div>
+            </div>
+            <div class="retro-card pane-card">
+              <div class="retro-card-header">
+                <h3>QUEUE</h3>
+                <span id="install-sel-count" class="badge primary">0 SELECTED</span>
+              </div>
+              <div class="retro-card-body queue-body">
+                <div id="install-selected-list" class="pane-scroll queue-list mono">Select apps or a preset to queue installs.</div>
+                <div class="queue-footer">
+                  <div class="inline-actions">
+                    <button id="btn-install-run" class="retro-btn primary">[ INSTALL SELECTED ]</button>
+                    <button id="btn-install-cancel" class="retro-btn danger hidden">[ CANCEL ]</button>
+                  </div>
+                  <div id="install-summary" class="mono summary-box hidden"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. APPS -->
+        <section id="screen-apps" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>INSTALLED APPS</h1>
+              <div class="screen-sub mono">INVENTORY, HEALTH CHECKS &amp; MAINTENANCE</div>
+            </div>
+            <div class="spacer"></div>
+            <input id="apps-search" type="text" placeholder="Filter by name or publisher..." />
+            <button id="btn-apps-scan" class="retro-btn primary">[ SCAN INVENTORY ]</button>
+            <button id="btn-apps-check-all" class="retro-btn">[ CHECK HEALTH ]</button>
+            <button id="btn-apps-export" class="retro-btn">[ EXPORT CSV ]</button>
+          </div>
+
+          <div class="filter-bar">
+            <button class="retro-btn compact primary" data-apps-filter="ALL">ALL (0)</button>
+            <button class="retro-btn compact" data-apps-filter="HEALTHY">HEALTHY (0)</button>
+            <button class="retro-btn compact" data-apps-filter="WARNING">WARNING (0)</button>
+            <button class="retro-btn compact" data-apps-filter="BROKEN">BROKEN (0)</button>
+            <button class="retro-btn compact" data-apps-filter="OUTDATED">OUTDATED (0)</button>
+            <button class="retro-btn compact" data-apps-filter="UNKNOWN">UNKNOWN (0)</button>
+            <div class="spacer"></div>
+            <span id="apps-health-progress" class="mono muted hidden"></span>
+          </div>
+
+          <div class="apps-layout">
+            <div class="retro-card">
+              <div class="retro-card-header"><h3 id="apps-count">INVENTORY (0)</h3></div>
+              <div class="retro-card-body table-wrap">
+                <table class="retro-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Version</th>
+                      <th>Publisher</th>
+                      <th>Installed</th>
+                      <th>Source</th>
+                      <th>Health</th>
+                      <th>Check</th>
+                    </tr>
+                  </thead>
+                  <tbody id="apps-tbody">
+                    <tr><td colspan="7"><div class="empty-inline mono">Click [ SCAN INVENTORY ] to list installed software.</div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="app-health-detail" class="retro-card hidden">
+              <div class="retro-card-header">
+                <h3 id="app-detail-title">APP INSPECTOR</h3>
+                <button id="btn-app-detail-close" class="retro-btn compact">[ X ]</button>
+              </div>
+              <div id="app-detail-body" class="retro-card-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. DIAGNOSE -->
+        <section id="screen-diagnose" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>DIAGNOSE</h1>
+              <div class="screen-sub mono">HARDWARE, OS, SECURITY, NETWORK &amp; DOMAIN TESTS</div>
+            </div>
+            <div class="spacer"></div>
+            <button id="btn-diag-domain" class="retro-btn">[ DOMAIN &amp; UAC CHECK ]</button>
+            <button id="btn-diag-gpu" class="retro-btn">[ GPU &amp; DRIVERS CHECK ]</button>
+            <button id="btn-diag-speed" class="retro-btn">[ DISK SPEED TEST ]</button>
+            <button id="btn-diag-all" class="retro-btn primary">[ RUN ALL ]</button>
+          </div>
+
+          <div class="filter-bar">
+            <button class="retro-btn compact primary" data-diag-filter="ALL">ALL (0)</button>
+            <button class="retro-btn compact" data-diag-filter="fail">FAIL (0)</button>
+            <button class="retro-btn compact" data-diag-filter="warn">WARN (0)</button>
+            <button class="retro-btn compact" data-diag-filter="ok">OK (0)</button>
+            <button class="retro-btn compact" data-diag-filter="needs_admin">ADMIN (0)</button>
+          </div>
+
+          <div class="diag-layout">
+            <div class="retro-card">
+              <div class="retro-card-header"><h3 id="diag-header">TESTS (0)</h3></div>
+              <div id="diag-groups" class="retro-card-body">
+                <div class="empty-state"><h2>NO DATA</h2><p>Click [ DOMAIN &amp; UAC CHECK ], [ GPU &amp; DRIVERS CHECK ], or [ RUN ALL ] to execute diagnostics.</p></div>
+              </div>
+            </div>
+            <div id="diag-detail" class="retro-card hidden">
+              <div class="retro-card-header">
+                <h3 id="diag-detail-title">TEST INSPECTOR</h3>
+                <button id="btn-diag-detail-close" class="retro-btn compact">[ X ]</button>
+              </div>
+              <div id="diag-detail-body" class="retro-card-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. REPAIR -->
+        <section id="screen-repair" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>REPAIR</h1>
+              <div class="screen-sub mono">GUIDED SYSTEM FIXES &amp; MAINTENANCE</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="repair-admin-hint" class="badge warning hidden">ADMIN ACTIONS LOCKED &mdash; ELEVATE TO UNLOCK</span>
+          </div>
+          <div id="repair-grid" class="card-grid"></div>
+        </section>
+
+        <!-- 6. CLEANUP (DISK SPACE & CACHES) -->
+        <section id="screen-disk_cleanup" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>CLEANUP</h1>
+              <div class="screen-sub mono">DISK SPACE, CACHES &amp; TEMPORARY FILES (PREVIEW FIRST)</div>
+            </div>
+            <div class="spacer"></div>
+            <button id="btn-dc-select-safe" class="retro-btn">[ SELECT SAFE ]</button>
+            <button id="btn-dc-clear" class="retro-btn">[ CLEAR ]</button>
+            <button id="btn-dc-scan" class="retro-btn">[ SCAN ALL ]</button>
+            <button id="btn-dc-run" class="retro-btn primary">[ CLEAN SELECTED ]</button>
+          </div>
+
+          <div class="retro-card cleanup-summary-bar">
+            <div class="retro-card-body score-row">
+              <div>
+                <div class="kv-label">Selected</div>
+                <div id="dc-sel-count" class="mono"><b>0 items</b></div>
+              </div>
+              <div>
+                <div class="kv-label">Estimated to Free</div>
+                <div id="dc-est-bytes" class="mono size-pill">0 B</div>
+              </div>
+              <div>
+                <div class="kv-label">Last Freed</div>
+                <div id="dc-last-freed" class="mono">0 B</div>
+              </div>
+              <div class="spacer"></div>
+              <span id="dc-hint" class="badge warning hidden">ADMIN ACTIONS LOCKED</span>
+            </div>
+          </div>
+
+          <div class="retro-card">
+            <div class="retro-card-header">
+              <h3 id="dc-header">CLEANUP TARGETS (0)</h3>
+              <span id="dc-scan-status" class="mono muted">Click [ SCAN ALL ] to calculate sizes before cleaning.</span>
+            </div>
+            <div class="retro-card-body table-wrap">
+              <table class="retro-table">
+                <thead>
+                  <tr>
+                    <th>Sel</th>
+                    <th>Target</th>
+                    <th>Options</th>
+                    <th>Est. Size</th>
+                    <th>Status</th>
+                    <th>Preview</th>
+                  </tr>
+                </thead>
+                <tbody id="dc-tbody">
+                  <tr><td colspan="6"><div class="empty-inline mono">Loading cleanup targets...</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. LAB POLICY -->
+        <section id="screen-cleanup" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>LAB POLICY</h1>
+              <div class="screen-sub mono">CAMPUS STANDARD ENFORCEMENT &amp; PERSISTENCE</div>
+            </div>
+            <div class="spacer"></div>
+            <button id="btn-cleanup-check" class="retro-btn">[ CHECK ALL ]</button>
+            <button id="btn-cleanup-apply-all" class="retro-btn primary">[ APPLY LAB STANDARD ]</button>
+            <button id="btn-cleanup-remove-all" class="retro-btn danger">[ REMOVE ALL ]</button>
+          </div>
+
+          <div id="cleanup-admin-banner" class="callout warning hidden">
+            <span class="mono">Administrator privileges are required to check and enforce lab cleanup tasks.</span>
+            <button id="btn-cleanup-elevate" class="retro-btn primary compact">[ ELEVATE ]</button>
+          </div>
+
+          <div class="retro-card">
+            <div class="retro-card-header">
+              <h3>CAMPUS STANDARD TASKS</h3>
+              <span id="cleanup-perm-badge" class="badge">0/8 PERMANENT</span>
+            </div>
+            <div class="retro-card-body table-wrap">
+              <table class="retro-table">
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>State</th>
+                    <th>Managed By</th>
+                    <th>Last Run</th>
+                    <th>Last Result</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cleanup-tbody">
+                  <tr><td colspan="6"><div class="empty-inline mono">Click [ CHECK ALL ] to inspect lab cleanup tasks.</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. AI LAB -->
+        <section id="screen-ai_lab" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>AI LAB</h1>
+              <div class="screen-sub mono">GPU, PYTHON, VENV TEMPLATES, LOCAL LLMs &amp; COURSE PROFILES</div>
+            </div>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-ai-tab="gpu">[ GPU ]</button>
+            <button class="retro-btn" data-ai-tab="python">[ PYTHON ]</button>
+            <button class="retro-btn" data-ai-tab="envs">[ ENVIRONMENTS ]</button>
+            <button class="retro-btn" data-ai-tab="llm">[ LOCAL LLM ]</button>
+            <button class="retro-btn" data-ai-tab="virt">[ WSL &amp; DOCKER ]</button>
+            <button class="retro-btn" data-ai-tab="profiles">[ COURSE PROFILES ]</button>
+          </div>
+          <div id="ai-tab-content" class="retro-card">
+            <div class="retro-card-header">
+              <h3 id="ai-tab-title">GPU</h3>
+              <button id="btn-ai-refresh" class="retro-btn compact">[ REFRESH ]</button>
+            </div>
+            <div id="ai-tab-body" class="retro-card-body">
+              <div class="empty-inline mono">Select a tab to inspect this workstation's AI readiness.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. REPORTS -->
+        <section id="screen-reports" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>REPORTS</h1>
+              <div class="screen-sub mono">A4 PDF, HTML, JSON &amp; CSV MERGE EXPORTS</div>
+            </div>
+            <div class="spacer"></div>
+            <button id="btn-reports-open-dir" class="retro-btn">[ OPEN FOLDER ]</button>
+            <button id="btn-report-merge" class="retro-btn">[ MERGE SELECTED TO CSV ]</button>
+            <button id="btn-report-new" class="retro-btn primary">[ NEW REPORT ]</button>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3 id="reports-header">GENERATED REPORTS (0)</h3></div>
+            <div class="retro-card-body table-wrap">
+              <table class="retro-table">
+                <thead>
+                  <tr>
+                    <th>Sel</th>
+                    <th>File</th>
+                    <th>Date</th>
+                    <th>Lab / Room</th>
+                    <th>Score</th>
+                    <th>Open</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-tbody">
+                  <tr><td colspan="6"><div class="empty-inline mono">No reports generated yet.</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. LOGS -->
+        <section id="screen-logs" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>LOGS</h1>
+              <div class="screen-sub mono" id="log-file-path">Session log</div>
+            </div>
+            <div class="spacer"></div>
+            <input id="logs-search" type="text" placeholder="Filter log text..." />
+            <button id="btn-logs-export" class="retro-btn">[ EXPORT ]</button>
+            <button id="btn-logs-open-dir" class="retro-btn">[ OPEN FOLDER ]</button>
+          </div>
+          <div class="filter-bar">
+            <button class="retro-btn compact primary" data-log-view="session">[ SESSION LOG ]</button>
+            <button class="retro-btn compact" data-log-view="audit">[ AUDIT JOURNAL ]</button>
+            <span class="filter-sep"></span>
+            <button class="retro-btn compact primary" data-log-filter="ALL">[ ALL ]</button>
+            <button class="retro-btn compact" data-log-filter="INFO">[ INFO ]</button>
+            <button class="retro-btn compact" data-log-filter="WARN">[ WARN ]</button>
+            <button class="retro-btn compact" data-log-filter="ERROR">[ ERROR ]</button>
+          </div>
+          <div id="session-log-card" class="retro-card">
+            <div class="retro-card-header"><h3 id="logs-count">SESSION LOG (0)</h3></div>
+            <div class="retro-card-body"><div id="logs-list" class="log-box mono"></div></div>
+          </div>
+          <div id="audit-log-card" class="retro-card hidden">
+            <div class="retro-card-header"><h3 id="audit-count">AUDIT JOURNAL (0)</h3></div>
+            <div class="retro-card-body table-wrap">
+              <table class="retro-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Mode</th>
+                    <th>Status</th>
+                    <th>Changes</th>
+                    <th>Bytes</th>
+                    <th>Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody">
+                  <tr><td colspan="7"><div class="empty-inline mono">No audit journal entries yet.</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. INTERNALS -->
+        <section id="screen-internals" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>INTERNALS</h1>
+              <div class="screen-sub mono">PROCESS EXPLORER, FILE UNLOCKER, AUTORUNS, SERVICES &amp; POLICY UNLOCKER</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="internals-status-badge" class="badge warning hidden"></span>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-int-tab="processes">[ PROCESSES ]</button>
+            <button class="retro-btn" data-int-tab="locks">[ FILE UNLOCKER ]</button>
+            <button class="retro-btn" data-int-tab="autoruns">[ AUTORUNS ]</button>
+            <button class="retro-btn" data-int-tab="services">[ SERVICES ]</button>
+            <button class="retro-btn" data-int-tab="policies">[ POLICY UNLOCKER ]</button>
+          </div>
+          <div id="internals-tab-content" class="retro-card">
+            <div class="retro-card-header">
+              <h3 id="internals-tab-title">PROCESS EXPLORER</h3>
+              <div id="internals-tab-actions" class="inline-actions"></div>
+            </div>
+            <div id="internals-tab-body" class="retro-card-body">
+              <div class="empty-inline mono">Select a tab to inspect Windows internals.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. STORAGE -->
+        <section id="screen-storage" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>STORAGE</h1>
+              <div class="screen-sub mono">SPACE ANALYZER, DISKS &amp; SMART, BITLOCKER &amp; SHADOW COPY RECOVERY</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="storage-status-badge" class="badge warning hidden"></span>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-stg-tab="space">[ SPACE ANALYZER ]</button>
+            <button class="retro-btn" data-stg-tab="disks">[ DISKS &amp; SMART ]</button>
+            <button class="retro-btn" data-stg-tab="bitlocker">[ BITLOCKER ]</button>
+            <button class="retro-btn" data-stg-tab="vss">[ SHADOW RECOVERY ]</button>
+          </div>
+          <div id="storage-tab-content" class="retro-card">
+            <div class="retro-card-header">
+              <h3 id="storage-tab-title">SPACE ANALYZER</h3>
+              <div id="storage-tab-actions" class="inline-actions"></div>
+            </div>
+            <div id="storage-tab-body" class="retro-card-body">
+              <div class="empty-inline mono">Select a tab to inspect or recover disk storage.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 13. SETTINGS -->
+        <section id="screen-settings" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>SETTINGS</h1>
+              <div class="screen-sub mono">PERSISTED TO CONFIG/SETTINGS.JSON</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="settings-saved" class="badge success hidden">SAVED</span>
+            <button id="btn-settings-open-dir" class="retro-btn">[ OPEN CONFIG FOLDER ]</button>
+          </div>
+          <div class="two-col">
+            <div class="retro-card">
+              <div class="retro-card-header"><h3>APPEARANCE</h3></div>
+              <div class="retro-card-body">
+                <div class="setting-row"><span>Theme</span><select id="set-theme"><option value="dark">Dark</option><option value="light">Light (Paper)</option></select></div>
+                <div class="setting-row"><span>Font scale</span><select id="set-fontScale"><option value="0.9">0.9x</option><option value="1">1.0x</option><option value="1.15">1.15x</option></select></div>
+                <div class="setting-row"><span>Scanline overlay</span><input id="set-scanlines" type="checkbox" /></div>
+                <div class="setting-row"><span>Boot animation</span><input id="set-bootAnimation" type="checkbox" /></div>
+                <div class="setting-row"><span>Sidebar collapsed</span><input id="set-sidebarCollapsed" type="checkbox" /></div>
+              </div>
+            </div>
+            <div class="retro-card">
+              <div class="retro-card-header"><h3>BEHAVIOR &amp; INSTALLER</h3></div>
+              <div class="retro-card-body">
+                <div class="setting-row"><span>Confirm before action</span><input id="set-confirmBeforeAction" type="checkbox" /></div>
+                <div class="setting-row"><span>Auto-elevate on startup (prompts UAC once)</span><input id="set-autoElevateOnStart" type="checkbox" /></div>
+                <div class="setting-row"><span>Offline mode (disable winget &amp; URL)</span><input id="set-offlineMode" type="checkbox" /></div>
+                <div class="setting-row"><span>Default install scope</span><select id="set-defaultInstallScope"><option value="auto">Auto</option><option value="user">User</option><option value="machine">Machine</option></select></div>
+                <div class="setting-row"><span>Install timeout (sec)</span><input id="set-installTimeoutSec" type="number" min="60" max="7200" /></div>
+                <div class="setting-row"><span>Log retention (days)</span><input id="set-logRetentionDays" type="number" min="1" max="3650" /></div>
+                <div class="setting-row"><span>Lab standard preset</span><select id="set-labStandardPreset"></select></div>
+                <div class="setting-row"><span>Campus driver source (UNC / URL)</span><input id="set-driverSourcePath" type="text" placeholder="\\IT-Server\Drivers or http://.../catalog.json" /></div>
+              </div>
+            </div>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>REPORT DEFAULTS</h3></div>
+            <div class="retro-card-body">
+              <div class="setting-row"><span>Lab name</span><input id="set-labName" type="text" placeholder="e.g. AI Lab A" /></div>
+              <div class="setting-row"><span>Room number</span><input id="set-roomNumber" type="text" placeholder="e.g. B204" /></div>
+              <div class="setting-row"><span>Technician name</span><input id="set-technicianName" type="text" placeholder="e.g. IT Staff" /></div>
+              <div class="settings-footer"><button id="btn-save-settings" class="retro-btn primary">[ SAVE SETTINGS ]</button></div>
+            </div>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header">
+              <h3>INTEGRITY &amp; SECURITY</h3>
+              <span id="integrity-status-badge" class="badge">CHECKING</span>
+            </div>
+            <div class="retro-card-body">
+              <div id="integrity-summary" class="mono muted" style="margin-bottom:10px;">Checking integrity.json...</div>
+              <div id="integrity-details" class="pre-box hidden"></div>
+              <div class="settings-footer">
+                <button id="btn-integrity-regen" class="retro-btn danger">[ REGENERATE INTEGRITY MANIFEST ]</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer id="terminal-drawer">
+      <div id="terminal-header" role="button" tabindex="0" aria-label="Toggle live terminal drawer">
+        <span id="terminal-toggle-label" class="mono terminal-title">&gt; TERMINAL</span>
+        <span id="terminal-last-line" class="mono terminal-last">READY &mdash; PRESS ` TO TOGGLE TERMINAL</span>
+        <span id="terminal-count" class="mono muted">0 LINES</span>
+      </div>
+      <div id="terminal-body" class="mono"></div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

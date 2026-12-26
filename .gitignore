@@ -1,0 +1,36 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+out/
+coverage/
+
+# USB sidecars, local runtime state, and optional third-party binaries
+installers/
+portable/
+wheels/
+drivers/
+assets/campus/
+config/
+logs/
+reports/
+
+# Local helper notes, personal media, and legacy planning artifacts
+github.txt
+/*.jpg
+/*.jpeg
+IT Toolkit – Build Plan for Antigravity.md
+IT Toolkit Execution Plan (v1.1 to v2.0) (export).md
+IT_Toolkit_Tech_Stack.pdf
+
+# OS, editor, and temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+*.swp
+*.tmp
+.env
+.env.*

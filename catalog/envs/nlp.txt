@@ -1,0 +1,18 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+seaborn
+statsmodels
+xgboost
+lightgbm
+jupyterlab
+ipykernel
+torch
+transformers
+datasets
+nltk
+spacy
+sentence-transformers

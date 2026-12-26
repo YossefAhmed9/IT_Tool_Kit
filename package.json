@@ -1,0 +1,84 @@
+{
+  "name": "it-toolkit",
+  "version": "1.2.0",
+  "description": "Portable Windows USB tool for IT staff: one-click installs, installed-app health checks, PC diagnostics, repairs, lab cleanup tasks, and an AI faculty software pack.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test --test-concurrency=2 test/*.test.js",
+    "test:unit": "node --test test/engine.test.js test/health_score.test.js",
+    "integrity": "node tools/generate_integrity.js",
+    "build": "node tools/generate_integrity.js && electron-builder --win portable"
+  },
+  "license": "MIT",
+  "author": "Yossef Ahmed Abd El Raheem <https://github.com/YossefAhmed9>",
+  "homepage": "https://github.com/YossefAhmed9/IT_Tool_Kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YossefAhmed9/IT_Tool_Kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YossefAhmed9/IT_Tool_Kit/issues"
+  },
+  "keywords": [
+    "windows",
+    "it-toolkit",
+    "electron",
+    "powershell",
+    "sysadmin",
+    "diagnostics",
+    "portable",
+    "usb",
+    "lab-management",
+    "ai-lab"
+  ],
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.itdepartment.ittoolkit",
+    "productName": "ITToolkit",
+    "files": [
+      "src/**/*",
+      "tools/generate_integrity.js",
+      "package.json",
+      "!installers/**/*",
+      "!portable/**/*",
+      "!wheels/**/*",
+      "!logs/**/*",
+      "!reports/**/*",
+      "!config/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "portable": {
+      "artifactName": "ITToolkit.exe"
+    },
+    "extraResources": [
+      {
+        "from": "scripts",
+        "to": "scripts"
+      },
+      {
+        "from": "catalog",
+        "to": "catalog"
+      },
+      {
+        "from": "assets",
+        "to": "assets"
+      },
+      {
+        "from": "integrity.json",
+        "to": "integrity.json"
+      }
+    ]
+  }
+}

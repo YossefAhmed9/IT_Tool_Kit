@@ -1,0 +1,54 @@
+name: Feature Request
+description: Suggest a new screen, capability, improvement, or volunteer to build one.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What IT support or lab management problem would this solve?
+      placeholder: When setting up campus labs, technicians currently have to...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how the feature should work (remember IT Toolkit favors zero runtime npm deps and PowerShell 5.1 scripts).
+    validations:
+      required: true
+  - type: dropdown
+    id: target_area
+    attributes:
+      label: Target Screen or Category
+      options:
+        - "[01] Dashboard"
+        - "[02] Install"
+        - "[03] Apps"
+        - "[04] Diagnose"
+        - "[05] Repair"
+        - "[06] Cleanup"
+        - "[07] Lab Policy"
+        - "[08] AI Lab"
+        - "[09] Reports"
+        - "[10] Logs"
+        - "[11] Internals"
+        - "[12] Storage"
+        - "[13] Settings"
+        - Headless CLI
+        - New Screen (e.g. Network Toolbox)
+        - Documentation / Localization
+    validations:
+      required: true
+  - type: textarea
+    id: safety_notes
+    attributes:
+      label: Risk, Admin & Lifecycle Notes (optional)
+      description: Note risk level (safe/caution/destructive), whether admin elevation is needed, and whether Preview/Undo should be supported.
+  - type: checkboxes
+    id: volunteer
+    attributes:
+      label: Volunteering
+      options:
+        - label: I would like to volunteer to implement this in a pull request.
