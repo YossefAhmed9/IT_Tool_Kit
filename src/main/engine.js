@@ -952,6 +952,10 @@ class ToolkitEngine extends EventEmitter {
       if (!(params && params.ExportDir)) {
         args.push('-ExportDir', path.join(this.writableRoot, 'reports'));
       }
+    } else if (action.id === 'domain_fix_toolkit') {
+      if (!(params && params.OutputDir)) {
+        args.push('-OutputDir', path.join(this.writableRoot, 'reports'));
+      }
     }
 
     // Pass any declared action parameters supplied by caller (or non-empty defaults)

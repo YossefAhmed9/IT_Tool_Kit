@@ -132,6 +132,20 @@ $netbios = if ($dcInfo.netbios) { $dcInfo.netbios } elseif ($domain) { ($domain.
 
 if (-not $Test -or $Test -eq 'dom_membership') {
     $currentUser = "$($env:USERDOMAIN)\$($env:USERNAME)"
+    $cachedLogons = $null
+    try {
+        $clRaw = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'CachedLogonsCount' -ErrorAction SilentlyContinue).CachedLogonsCount
+        if ($null -ne $clRaw -and "$clRaw" -match '^\d+$') { $cachedLogons = [int]$clRaw }
+    } catch {}
+    $klistCount = $null
+    $prevEap = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $kOut = (& klist 2>&1) | Out-String
+        if ($kOut -match 'Cached Tickets:\s*\((\d+)\)') { $klistCount = [int]$Matches[1] }
+    } catch {} finally {
+        $ErrorActionPreference = $prevEap
+    }
     if (-not $partOfDomain) {
         $tests += [ordered]@{
             id       = 'dom_membership'
@@ -140,13 +154,18 @@ if (-not $Test -or $Test -eq 'dom_membership') {
             status   = 'ok'
             summary  = "Workgroup ($workgroup) - not domain-joined"
             data     = @{
-                partOfDomain      = $false
-                domainOrWorkgroup = $workgroup
-                pcName            = $pcName
-                currentUser       = $currentUser
-                isAdmin           = $isAdmin
+                partOfDomain        = $false
+                domainOrWorkgroup   = $workgroup
+                pcName              = $pcName
+                currentUser         = $currentUser
+                isAdmin             = $isAdmin
+                cachedLogonsCount   = $cachedLogons
+                kerberosTicketCount = $klistCount
             }
-            messages = @("Current user: $currentUser (local Workgroup: $workgroup)")
+            messages = @(
+                "Current user: $currentUser (local Workgroup: $workgroup)",
+                "CachedLogonsCount: $(if ($null -ne $cachedLogons) { $cachedLogons } else { 'unknown' }) | Kerberos tickets: $(if ($null -ne $klistCount) { $klistCount } else { 'unknown' })"
+            )
         }
     } else {
         $localAdminsPreview = Get-LocalAdminAccounts
@@ -158,19 +177,22 @@ if (-not $Test -or $Test -eq 'dom_membership') {
             status   = 'ok'
             summary  = "Domain: $domain (User: $currentUser)"
             data     = @{
-                partOfDomain    = $true
-                domain          = $domain
-                netbios         = $netbios
-                pcName          = $pcName
-                currentUser     = $currentUser
-                isAdmin         = $isAdmin
-                uacDomainFormat = "$netbios\AdminUser"
-                uacUpnFormat    = "AdminUser@$domain"
-                uacLocalFormat  = $localHint
+                partOfDomain        = $true
+                domain              = $domain
+                netbios             = $netbios
+                pcName              = $pcName
+                currentUser         = $currentUser
+                isAdmin             = $isAdmin
+                cachedLogonsCount   = $cachedLogons
+                kerberosTicketCount = $klistCount
+                uacDomainFormat     = "$netbios\AdminUser"
+                uacUpnFormat        = "AdminUser@$domain"
+                uacLocalFormat      = $localHint
             }
             messages = @(
                 "UAC domain format: $netbios\<AdminUser>  or  <AdminUser>@$domain",
-                "UAC local break-glass format: $localHint (bypasses domain completely)"
+                "UAC local break-glass format: $localHint (bypasses domain completely)",
+                "CachedLogonsCount: $(if ($null -ne $cachedLogons) { $cachedLogons } else { 'unknown' }) $(if ($cachedLogons -eq 0) { '(offline cached logon BLOCKED by GPO)' } else { '(offline cached logon allowed)' }) | Kerberos tickets: $(if ($null -ne $klistCount) { $klistCount } else { 'unknown' })"
             )
         }
     }
@@ -191,15 +213,23 @@ if (-not $Test -or $Test -eq 'dom_dc_reach') {
         $publicDnsList = @('8.8.8.8', '8.8.4.4', '1.1.1.1', '1.0.0.1', '9.9.9.9')
         $dnsServers = @()
         $publicDnsFound = @()
+        $publicDnsAdapters = @()
         try {
             $upAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
             foreach ($ad in $upAdapters) {
                 $addrs = @(Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
                     Select-Object -ExpandProperty ServerAddresses)
+                $adHasPub = $false
                 foreach ($ip in $addrs) {
                     $ipStr = [string]$ip
                     if ($ipStr -and ($dnsServers -notcontains $ipStr)) { $dnsServers += $ipStr }
-                    if (($publicDnsList -contains $ipStr) -and ($publicDnsFound -notcontains $ipStr)) { $publicDnsFound += $ipStr }
+                    if ($publicDnsList -contains $ipStr) {
+                        $adHasPub = $true
+                        if ($publicDnsFound -notcontains $ipStr) { $publicDnsFound += $ipStr }
+                    }
+                }
+                if ($adHasPub -and ($publicDnsAdapters -notcontains [string]$ad.Name)) {
+                    $publicDnsAdapters += [string]$ad.Name
                 }
             }
         } catch {}
@@ -209,7 +239,7 @@ if (-not $Test -or $Test -eq 'dom_dc_reach') {
         $msgs = @()
         $msgs += "Configured IPv4 DNS: $(if ($dnsServers.Count -gt 0) { $dnsServers -join ', ' } else { 'None' })"
         if ($publicDnsFound.Count -gt 0) {
-            $msgs += "WARNING: Public DNS found ($($publicDnsFound -join ', ')) - may cause random domain login failures."
+            $msgs += "WARNING: Public DNS found ($($publicDnsFound -join ', ')) on $($publicDnsAdapters -join ', ') - may cause random domain login failures. Use [ FIX DOMAIN ] to reset to DHCP."
         }
 
         if (-not $dcHost) {
@@ -222,20 +252,21 @@ if (-not $Test -or $Test -eq 'dom_dc_reach') {
                 status   = 'fail'
                 summary  = "No Domain Controller found for $domain"
                 data     = @{
-                    domain         = $domain
-                    dcHost         = ''
-                    dnsServers     = @($dnsServers)
-                    publicDnsFound = @($publicDnsFound)
-                    ports          = $ports
+                    domain            = $domain
+                    dcHost            = ''
+                    dnsServers        = @($dnsServers)
+                    publicDnsFound    = @($publicDnsFound)
+                    publicDnsAdapters = @($publicDnsAdapters)
+                    ports             = $ports
                 }
                 messages = @($msgs)
             }
         } else {
-            foreach ($p in @(53, 88, 389, 445)) {
+            foreach ($p in @(53, 88, 123, 389, 445)) {
                 $ports["$p"] = Test-TcpPortFast -HostName $dcHost -Port $p -TimeoutMs 1500
             }
             $msgs += "DC: $dcHost (via $($dcInfo.method))"
-            $msgs += "TCP ports: 53=$($ports['53']), 88=$($ports['88']), 389=$($ports['389']), 445=$($ports['445'])"
+            $msgs += "TCP ports: 53=$($ports['53']), 88=$($ports['88']), 123=$($ports['123']), 389=$($ports['389']), 445=$($ports['445'])"
 
             $st = 'ok'
             $sum = "DC $dcHost reachable (Kerberos/LDAP OK)"
@@ -257,12 +288,13 @@ if (-not $Test -or $Test -eq 'dom_dc_reach') {
                 status   = $st
                 summary  = $sum
                 data     = @{
-                    domain         = $domain
-                    dcHost         = $dcHost
-                    method         = $dcInfo.method
-                    dnsServers     = @($dnsServers)
-                    publicDnsFound = @($publicDnsFound)
-                    ports          = $ports
+                    domain            = $domain
+                    dcHost            = $dcHost
+                    method            = $dcInfo.method
+                    dnsServers        = @($dnsServers)
+                    publicDnsFound    = @($publicDnsFound)
+                    publicDnsAdapters = @($publicDnsAdapters)
+                    ports             = $ports
                 }
                 messages = @($msgs)
             }
@@ -271,6 +303,20 @@ if (-not $Test -or $Test -eq 'dom_dc_reach') {
 }
 
 if (-not $Test -or $Test -eq 'dom_trust') {
+    $services = [ordered]@{}
+    foreach ($sn in @('Dnscache', 'LanmanWorkstation', 'Netlogon', 'W32Time', 'WinRM')) {
+        try {
+            $svc = Get-Service -Name $sn -ErrorAction SilentlyContinue
+            if ($null -ne $svc) {
+                $services[$sn] = [ordered]@{ status = [string]$svc.Status; startType = [string]$svc.StartType }
+            } else {
+                $services[$sn] = [ordered]@{ status = 'Missing'; startType = 'Unknown' }
+            }
+        } catch {
+            $services[$sn] = [ordered]@{ status = 'Unknown'; startType = 'Unknown' }
+        }
+    }
+
     if (-not $partOfDomain) {
         $tests += [ordered]@{
             id       = 'dom_trust'
@@ -278,10 +324,16 @@ if (-not $Test -or $Test -eq 'dom_trust') {
             name     = 'Domain Trust & Secure Channel'
             status   = 'unsupported'
             summary  = 'Not domain-joined (skipped)'
-            data     = @{ partOfDomain = $false }
+            data     = @{ partOfDomain = $false; services = $services }
             messages = @()
         }
     } else {
+        $svcAlerts = @()
+        $netlogonDown = ($services.Netlogon.status -ne 'Running')
+        $w32Down = ($services.W32Time.status -ne 'Running')
+        if ($netlogonDown) { $svcAlerts += "Netlogon service is $($services.Netlogon.status) ($($services.Netlogon.startType))" }
+        if ($w32Down) { $svcAlerts += "W32Time service is $($services.W32Time.status) ($($services.W32Time.startType))" }
+
         $nlEvents = @()
         try {
             $nlEvents = @(Get-WinEvent -FilterHashtable @{
@@ -326,17 +378,18 @@ if (-not $Test -or $Test -eq 'dom_trust') {
                     id       = 'dom_trust'
                     category = 'Domain'
                     name     = 'Domain Trust & Secure Channel'
-                    status   = 'ok'
-                    summary  = 'Secure channel verified healthy'
+                    status   = if ($netlogonDown) { 'warn' } else { 'ok' }
+                    summary  = if ($netlogonDown) { 'Secure channel OK, but Netlogon service is not running' } else { 'Secure channel verified healthy' }
                     data     = @{
-                        trustHealthy    = $true
+                        trustHealthy     = $true
                         netlogonTrustIds = @($foundTrustIds)
-                        netlogon5719    = $found5719
+                        netlogon5719     = $found5719
+                        services         = $services
                     }
-                    messages = @($eventMsgs)
+                    messages = @($svcAlerts + $eventMsgs)
                 }
             } else {
-                $msgs = @()
+                $msgs = @($svcAlerts)
                 if ($scErr) {
                     foreach ($e in $scErr) { $msgs += [string]$e.Exception.Message }
                 }
@@ -351,64 +404,70 @@ if (-not $Test -or $Test -eq 'dom_trust') {
                         trustHealthy     = $false
                         netlogonTrustIds = @($foundTrustIds)
                         netlogon5719     = $found5719
+                        services         = $services
                     }
                     messages = @($msgs)
                 }
             }
         } else {
-            if ($foundTrustIds.Count -gt 0) {
-                $localAdminsInfo = Get-LocalAdminAccounts
-                $localHint = if ($localAdminsInfo.enabled.Count -gt 0) { ".\$($localAdminsInfo.enabled[0])" } else { '.\LocalAdmin' }
+            if ($foundTrustIds.Count -gt 0 -or $netlogonDown) {
                 $msgs = @(
-                    "Windows UAC rejects domain admin passwords when the PC's AD trust relationship is broken.",
-                    "Elevate using $localHint (or unplug Ethernet, sign in with a cached domain admin, plug Ethernet back in), then run Repair -> Domain Trust Repair."
-                ) + $eventMsgs
+                    'Open [ FIX DOMAIN ] (Multi-Method Domain Solver) to repair without local UAC:',
+                    '1) User-Mode Quick Fix (flush DNS + Kerberos purge), 2) AD LDAP Check & Re-Enable PC directly on DC, 3) Remote WinRM Fix, 4) Export JARVIS / Offline Fix Bundle.'
+                ) + $svcAlerts + $eventMsgs
+                $failReason = if ($foundTrustIds.Count -gt 0) {
+                    "Trust failure in NETLOGON log (IDs: $($foundTrustIds -join ', '))"
+                } else {
+                    "Netlogon service is $($services.Netlogon.status) - domain trust cannot authenticate"
+                }
                 $tests += [ordered]@{
                     id       = 'dom_trust'
                     category = 'Domain'
                     name     = 'Domain Trust & Secure Channel'
-                    status   = 'fail'
-                    summary  = "Trust failure in NETLOGON log (IDs: $($foundTrustIds -join ', '))"
+                    status   = if ($foundTrustIds.Count -gt 0) { 'fail' } else { 'warn' }
+                    summary  = $failReason
                     data     = @{
-                        trustHealthy     = $false
+                        trustHealthy     = if ($foundTrustIds.Count -gt 0) { $false } else { $null }
                         netlogonTrustIds = @($foundTrustIds)
                         netlogon5719     = $found5719
+                        services         = $services
                     }
                     messages = @($msgs)
                 }
             } elseif ($found5719) {
-                $localAdminsInfo = Get-LocalAdminAccounts
-                $localHint = if ($localAdminsInfo.enabled.Count -gt 0) { ".\$($localAdminsInfo.enabled[0])" } else { '.\LocalAdmin' }
                 $msgs = @(
                     'Live secure-channel test requires admin (trustHealthy is null while running as USER).',
-                    "No trust-broken events (5722/5723/3210/5805) found in last 14d; click [ ELEVATE ] (e.g. $localHint) to run Test-ComputerSecureChannel."
-                ) + $eventMsgs
+                    'Open [ FIX DOMAIN ] (Multi-Method Domain Solver) for LDAP check, Remote WinRM, User-Mode Quick Fix, or Export JARVIS Bundle.'
+                ) + $svcAlerts + $eventMsgs
                 $tests += [ordered]@{
                     id       = 'dom_trust'
                     category = 'Domain'
                     name     = 'Domain Trust & Secure Channel'
                     status   = 'warn'
-                    summary  = 'NETLOGON Event 5719 (DC unreachable at boot - elevate to verify live trust)'
+                    summary  = 'NETLOGON Event 5719 (DC unreachable at boot - use [ FIX DOMAIN ] to inspect)'
                     data     = @{
                         trustHealthy     = $null
                         netlogonTrustIds = @()
                         netlogon5719     = $true
+                        services         = $services
                     }
                     messages = @($msgs)
                 }
             } else {
+                $msgs = @('Open [ FIX DOMAIN ] to check AD computer object via LDAP, run User Quick Fix, Remote WinRM, or export an offline fix bundle.') + $svcAlerts
                 $tests += [ordered]@{
                     id       = 'dom_trust'
                     category = 'Domain'
                     name     = 'Domain Trust & Secure Channel'
-                    status   = 'needs_admin'
-                    summary  = 'No NETLOGON trust errors in last 14d (elevate for live secure-channel check)'
+                    status   = if ($w32Down) { 'warn' } else { 'needs_admin' }
+                    summary  = if ($w32Down) { "W32Time is $($services.W32Time.status) (no NETLOGON trust errors in last 14d)" } else { 'No NETLOGON trust errors in last 14d (use [ FIX DOMAIN ] for LDAP/remote check)' }
                     data     = @{
                         trustHealthy     = $null
                         netlogonTrustIds = @()
                         netlogon5719     = $false
+                        services         = $services
                     }
-                    messages = @('Run elevated to execute Test-ComputerSecureChannel directly.')
+                    messages = @($msgs)
                 }
             }
         }
@@ -458,14 +517,14 @@ if (-not $Test -or $Test -eq 'dom_time_skew') {
                 if ($isAdmin) {
                     $msgs += "Run Repair -> Force Time Sync or Domain Trust Repair to resync with $($dcInfo.dcHost)."
                 } else {
-                    $localAdminsInfo = Get-LocalAdminAccounts
-                    $localHint = if ($localAdminsInfo.enabled.Count -gt 0) { ".\$($localAdminsInfo.enabled[0])" } else { '.\LocalAdmin' }
-                    $msgs += "Click [ ELEVATE ] (e.g. $localHint), then run Repair -> Force Time Sync or Domain Trust Repair to resync with $($dcInfo.dcHost)."
+                    $msgs += "Open [ FIX DOMAIN ] (Multi-Method Domain Solver) to fix clock without local UAC via Remote WinRM, JARVIS SYSTEM one-liner, or BIOS/UEFI clock."
                 }
             }
             if ($skew.raw) { $msgs += $skew.raw }
             $localNow = Get-Date
             $dcApprox = $localNow.AddSeconds($offsetSec)
+            $tzId = ''
+            try { $tzId = [string](Get-TimeZone).Id } catch {}
             $tests += [ordered]@{
                 id       = 'dom_time_skew'
                 category = 'Domain'
@@ -473,14 +532,15 @@ if (-not $Test -or $Test -eq 'dom_time_skew') {
                 status   = $st
                 summary  = $sum
                 data     = @{
-                    dcHost    = $dcInfo.dcHost
-                    offsetSec = $offsetSec
-                    absSec    = $absSec
-                    direction = $direction
-                    humanSkew = $formatted
-                    method    = $skew.method
-                    localTime = $localNow.ToString('yyyy-MM-dd HH:mm:ss')
-                    dcTime    = $dcApprox.ToString('yyyy-MM-dd HH:mm:ss')
+                    dcHost     = $dcInfo.dcHost
+                    offsetSec  = $offsetSec
+                    absSec     = $absSec
+                    direction  = $direction
+                    humanSkew  = $formatted
+                    method     = $skew.method
+                    localTime  = $localNow.ToString('yyyy-MM-dd HH:mm:ss')
+                    dcTime     = $dcApprox.ToString('yyyy-MM-dd HH:mm:ss')
+                    timeZoneId = $tzId
                 }
                 messages = @($msgs)
             }
@@ -501,6 +561,8 @@ if (-not $Test -or $Test -eq 'dom_time_skew') {
 
 if (-not $Test -or $Test -eq 'dom_local_admins') {
     $la = Get-LocalAdminAccounts
+    $lapsConfigured = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS') -or
+        (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft Services\AdmPwd')
     $enabledFormatted = @($la.enabled | ForEach-Object { ".\$_" })
     if ($partOfDomain -and $la.enabled.Count -eq 0) {
         $tests += [ordered]@{
@@ -514,9 +576,11 @@ if (-not $Test -or $Test -eq 'dom_local_admins') {
                 disabled           = @($la.disabled)
                 domainMemberCount  = $la.domainMembers.Count
                 unresolvedSidCount = $la.unresolvedSids.Count
+                lapsConfigured     = [bool]$lapsConfigured
             }
             messages = @(
                 "Disabled local admin(s): $(if ($la.disabled.Count -gt 0) { $la.disabled -join ', ' } else { 'None' })",
+                "Windows LAPS configured: $lapsConfigured",
                 "Domain/external members: $($la.domainMembers.Count), Unresolved SIDs: $($la.unresolvedSids.Count)"
             )
         }
@@ -537,10 +601,12 @@ if (-not $Test -or $Test -eq 'dom_local_admins') {
                 disabled           = @($la.disabled)
                 domainMemberCount  = $la.domainMembers.Count
                 unresolvedSidCount = $la.unresolvedSids.Count
+                lapsConfigured     = [bool]$lapsConfigured
             }
             messages = @(
                 "Use .\<name> at UAC prompts to elevate locally without contacting the domain.",
                 "Disabled local admin(s): $(if ($la.disabled.Count -gt 0) { $la.disabled -join ', ' } else { 'None' })",
+                "Windows LAPS configured: $lapsConfigured",
                 "Domain/external members: $($la.domainMembers.Count), Unresolved SIDs: $($la.unresolvedSids.Count)"
             )
         }

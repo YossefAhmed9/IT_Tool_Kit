@@ -4,6 +4,7 @@
     [string]$TargetDomain = '',
     [string]$OUPath = '',
     [string]$AllowFallbackUnjoin = 'false',
+    [string]$FixPublicDns = 'true',
     [switch]$ReadCredentialsFromStdin
 )
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'common\common.ps1')
 
 $doFallback = ($AllowFallbackUnjoin -eq 'true' -or $AllowFallbackUnjoin -eq '1')
+$doFixPublicDns = ($FixPublicDns -eq 'true' -or $FixPublicDns -eq '1')
 
 function Get-LocalAdminAccounts {
     $enabled = @()
@@ -198,12 +200,18 @@ try {
 
         $changes = @()
         if ($partOfDomain) {
-            $changes += (Write-Change -Type 'command' -Target 'ipconfig /flushdns' -Before $domain -After 'Clear DNS cache')
+            if ($doFixPublicDns) {
+                $changes += (Write-Change -Type 'dns' -Target 'Public DNS -> DHCP' -Before $domain -After 'Reset active NICs using 8.8.8.8/1.1.1.1 back to DHCP DNS')
+            }
+            $changes += (Write-Change -Type 'command' -Target 'ipconfig /flushdns & /registerdns' -Before $domain -After 'Clear DNS cache & re-register host record')
+            $changes += (Write-Change -Type 'service' -Target 'Dnscache, LanmanWorkstation, Netlogon, W32Time' -Before $domain -After 'Ensure running & automatic')
+            $changes += (Write-Change -Type 'command' -Target 'klist purge & klist -li 0x3e7 purge' -Before $domain -After 'Purge user & SYSTEM Kerberos ticket caches')
             $changes += (Write-Change -Type 'command' -Target 'w32tm /resync /rediscover /force' -Before $domain -After 'Enable W32Time Automatic + unlimited phase correction & sync clock with DC (hard-step via DC NTP if skew >= 60s)')
-            $changes += (Write-Change -Type 'command' -Target 'Test-ComputerSecureChannel -Repair' -Before $domain -After 'Repair AD trust in-place (0 reboots)')
+            $changes += (Write-Change -Type 'ad_ldap' -Target "$pcName`$" -Before $domain -After 'Pre-check & auto-enable/unlock computer account in AD if disabled')
+            $changes += (Write-Change -Type 'command' -Target 'Test-ComputerSecureChannel -> nltest /sc_reset -> Reset-ComputerMachinePassword' -Before $domain -After '3-stage in-place AD trust repair (0 reboots)')
             $changes += (Write-Change -Type 'command' -Target 'gpupdate /force' -Before $domain -After 'Refresh Group Policy')
             if ($doFallback) {
-                $changes += (Write-Change -Type 'command' -Target 'Remove-Computer -WorkgroupName WORKGROUP' -Before $domain -After 'Fallback unjoin ONLY if in-place repair fails and local admin exists')
+                $changes += (Write-Change -Type 'command' -Target 'Remove-Computer -WorkgroupName WORKGROUP' -Before $domain -After 'Fallback unjoin ONLY if all 3 stages fail and local admin exists')
             }
         } else {
             $domLabel = if ($domain) { $domain } else { '<TargetDomain>' }
@@ -385,17 +393,69 @@ try {
         exit 0
     }
 
-    # Domain-joined branch: in-place trust repair (0 reboots)
-    Write-Progress2 -Percent 15 -Text 'Flushing DNS cache'
+    # Domain-joined branch: progressive multi-stage trust repair (0 reboots)
+    $stageMsgs = @()
+    $publicDnsList = @('8.8.8.8', '8.8.4.4', '1.1.1.1', '1.0.0.1', '9.9.9.9')
+
+    if ($doFixPublicDns) {
+        Write-Progress2 -Percent 10 -Text 'Checking active adapters for static public DNS'
+        try {
+            $upAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+            foreach ($ad in $upAdapters) {
+                $addrs = @((Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses)
+                $foundPub = @($addrs | Where-Object { $publicDnsList -contains ([string]$_) })
+                if ($foundPub.Count -gt 0) {
+                    Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
+                    $changes += (Write-Change -Type 'dns' -Target $ad.Name -Before ($foundPub -join ', ') -After 'DHCP DNS reset')
+                    $stageMsgs += "Reset static public DNS ($($foundPub -join ', ')) to DHCP on $($ad.Name)."
+                }
+            }
+        } catch {
+            $stageMsgs += "Public DNS reset warning: $($_.Exception.Message)"
+        }
+    }
+
+    Write-Progress2 -Percent 18 -Text 'Flushing & registering DNS'
     try {
         $ErrorActionPreference = 'Continue'
         $null = & ipconfig /flushdns 2>&1
-        $changes += (Write-Change -Type 'command' -Target 'ipconfig /flushdns' -Before $domain -After 'DNS cache flushed')
+        $null = & ipconfig /registerdns 2>&1
+        $changes += (Write-Change -Type 'command' -Target 'ipconfig /flushdns & /registerdns' -Before $domain -After 'DNS cache flushed & registered')
     } finally {
         $ErrorActionPreference = $prevEap
     }
 
-    Write-Progress2 -Percent 30 -Text 'Checking Domain Controller reachability'
+    Write-Progress2 -Percent 25 -Text 'Recovering AD client services (Dnscache, LanmanWorkstation, Netlogon, W32Time)'
+    foreach ($svcName in @('Dnscache', 'LanmanWorkstation', 'Netlogon', 'W32Time')) {
+        try {
+            $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+            if ($null -ne $svc) {
+                if ($svc.StartType -eq 'Disabled') {
+                    Set-Service -Name $svcName -StartupType Automatic -ErrorAction SilentlyContinue
+                    $changes += (Write-Change -Type 'service' -Target $svcName -Before 'Disabled' -After 'Automatic')
+                }
+                if ($svc.Status -ne 'Running') {
+                    Start-Service -Name $svcName -ErrorAction SilentlyContinue
+                    $changes += (Write-Change -Type 'service' -Target $svcName -Before ([string]$svc.Status) -After 'Running')
+                    $stageMsgs += "Started service $svcName."
+                }
+            }
+        } catch {
+            $stageMsgs += "Service recovery warning ($svcName): $($_.Exception.Message)"
+        }
+    }
+
+    Write-Progress2 -Percent 32 -Text 'Purging user and SYSTEM Kerberos ticket caches'
+    try {
+        $ErrorActionPreference = 'Continue'
+        $null = & klist purge 2>&1
+        $null = & klist -li 0x3e7 purge 2>&1
+        $changes += (Write-Change -Type 'command' -Target 'klist purge & klist -li 0x3e7 purge' -Before $domain -After 'Kerberos TGT caches purged')
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+
+    Write-Progress2 -Percent 40 -Text 'Checking Domain Controller reachability'
     $dcInfo = Find-DomainController -Domain $domain
     $p88 = if ($dcInfo.dcHost) { Test-TcpPortFast -HostName $dcInfo.dcHost -Port 88 -TimeoutMs 1500 } else { $false }
     $p389 = if ($dcInfo.dcHost) { Test-TcpPortFast -HostName $dcInfo.dcHost -Port 389 -TimeoutMs 1500 } else { $false }
@@ -404,12 +464,12 @@ try {
         Write-Result -Id 'repair_domain_trust' -Status 'fail' `
             -Summary "Domain Controller unreachable for $domain - fix network/DNS before repairing trust" `
             -Data @{ partOfDomain = $true; domain = $domain; dcHost = $dcInfo.dcHost; dcReachable = $false } `
-            -Messages @('Check Ethernet cable, VLAN, and ensure DHCP hands out internal DC DNS servers only.') `
+            -Messages @($stageMsgs + 'Check Ethernet cable, VLAN, and ensure DHCP hands out internal DC DNS servers only.') `
             -Changed $changes -BytesFreed 0 -Undo $null -Risk 'caution' -NeedsAdmin $true
         exit 0
     }
 
-    Write-Progress2 -Percent 45 -Text 'Synchronizing clock with Domain Controller'
+    Write-Progress2 -Percent 50 -Text 'Synchronizing clock with Domain Controller'
     $clockRes = Sync-SystemClock -PartOfDomain $true -DcHost $dcInfo.dcHost
     if ($clockRes.changes.Count -gt 0) {
         $changes += @($clockRes.changes)
@@ -434,7 +494,7 @@ try {
         } finally {
             $ErrorActionPreference = $prevEap
         }
-        $outMsgs = @($clockRes.messages)
+        $outMsgs = @($stageMsgs + $clockRes.messages)
         if ($gpExit -ne 0) {
             $outMsgs += if ($gpOut) { "gpupdate /force exited with ${gpExit}: $gpOut" } else { "gpupdate /force exited with ${gpExit}." }
         }
@@ -456,7 +516,7 @@ try {
             $clockNote = if ($clockRes.stepped) { 'clock stepped to DC NTP' } else { 'clock synced' }
             $gpoNote = if ($gpExit -eq 0) { 'GPO refreshed' } else { "GPO exit=$gpExit" }
             $st = if ($gpExit -eq 0) { 'ok' } else { 'warn' }
-            $sum = "Domain trust is already healthy ($domain); DNS flushed, $clockNote & $gpoNote"
+            $sum = "Domain trust is already healthy ($domain); DNS/services/Kerberos refreshed, $clockNote & $gpoNote"
             $outMsgs += 'If UAC still rejects credentials, check username format (DOMAIN\user or user@domain) and verify the account is not locked out in AD.'
         }
         Write-Progress2 -Percent 100 -Text 'Done'
@@ -466,29 +526,90 @@ try {
         exit 0
     }
 
-    Write-Progress2 -Percent 75 -Text 'Repairing secure channel in-place (0 reboots)'
     $resolvedUser = Resolve-DomainUsername -RawUser $rawUser -Domain $domain -NetBios $dcInfo.netbios
+
+    # AD computer account LDAP pre-check & auto-enable before trust reset
+    Write-Progress2 -Percent 66 -Text "Checking AD computer object $pcName`$ via LDAP"
+    try {
+        Add-Type -AssemblyName System.DirectoryServices
+        $authType = [System.DirectoryServices.AuthenticationTypes]::Secure
+        $rootDse = New-Object System.DirectoryServices.DirectoryEntry("LDAP://$($dcInfo.dcHost)/RootDSE", $resolvedUser, $plainPwd, $authType)
+        $defaultNc = [string]$rootDse.Properties['defaultNamingContext'].Value
+        if (-not [string]::IsNullOrWhiteSpace($defaultNc)) {
+            $searchRoot = New-Object System.DirectoryServices.DirectoryEntry("LDAP://$($dcInfo.dcHost)/$defaultNc", $resolvedUser, $plainPwd, $authType)
+            $escSam = ("${pcName}`$").Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([string][char]0, '\00')
+            $searcher = New-Object System.DirectoryServices.DirectorySearcher($searchRoot)
+            $searcher.Filter = "(&(objectCategory=computer)(sAMAccountName=$escSam))"
+            $searcher.PropertiesToLoad.AddRange(@('distinguishedName', 'userAccountControl', 'lockoutTime'))
+            $compHit = $searcher.FindOne()
+            if ($null -ne $compHit) {
+                $compEntry = $compHit.GetDirectoryEntry()
+                $dn = [string]$compHit.Properties['distinguishedname'][0]
+                $uac = if ($compHit.Properties['useraccountcontrol'].Count -gt 0) { [int]$compHit.Properties['useraccountcontrol'][0] } else { 0 }
+                $lockT = if ($compHit.Properties['lockouttime'].Count -gt 0) { [int64]$compHit.Properties['lockouttime'][0] } else { [int64]0 }
+                if (($uac -band 0x2) -ne 0) {
+                    $compEntry.Properties['userAccountControl'].Value = ($uac -bxor 0x2)
+                    $compEntry.CommitChanges()
+                    $changes += (Write-Change -Type 'ad_ldap' -Target $dn -Before 'disabled' -After 're-enabled in AD')
+                    $stageMsgs += "Pre-check: re-enabled disabled AD computer object $dn."
+                }
+                if ($lockT -gt 0) {
+                    $compEntry.Properties['lockoutTime'].Value = 0
+                    $compEntry.CommitChanges()
+                    $changes += (Write-Change -Type 'ad_ldap' -Target $dn -Before 'locked' -After 'unlocked in AD')
+                    $stageMsgs += "Pre-check: unlocked AD computer object $dn."
+                }
+            }
+        }
+    } catch {
+        $stageMsgs += "LDAP pre-check skipped: $($_.Exception.Message)"
+    }
+
     $secPwd = ConvertTo-SecureString -String $plainPwd -AsPlainText -Force
     $plainPwd = ''
     $cred = New-Object System.Management.Automation.PSCredential($resolvedUser, $secPwd)
 
+    # 3-stage progressive secure channel repair (0 reboots)
     $repairErr = $null
-    $repaired = $false
+    $repairedStage = ''
     $verified = $false
+
+    Write-Progress2 -Percent 72 -Text 'Stage 1/3: Test-ComputerSecureChannel -Repair'
     try {
-        $repaired = [bool](Test-ComputerSecureChannel -Repair -Credential $cred -ErrorVariable repairErr -ErrorAction SilentlyContinue)
-    } catch {
-        $repaired = $false
-    }
-    try {
+        $null = Test-ComputerSecureChannel -Repair -Credential $cred -ErrorVariable repairErr -ErrorAction SilentlyContinue
         $verified = [bool](Test-ComputerSecureChannel -ErrorAction SilentlyContinue)
-    } catch {
-        $verified = $false
+        if ($verified) { $repairedStage = 'Test-ComputerSecureChannel -Repair' }
+    } catch {}
+
+    if (-not $verified) {
+        Write-Progress2 -Percent 78 -Text "Stage 2/3: nltest /sc_reset:$domain\$($dcInfo.dcHost)"
+        try {
+            $ErrorActionPreference = 'Continue'
+            $nlOut = ((& nltest "/sc_reset:$domain\$($dcInfo.dcHost)" 2>&1) | Out-String).Trim()
+            if ($nlOut) { $stageMsgs += "nltest /sc_reset: $nlOut" }
+        } catch {} finally {
+            $ErrorActionPreference = $prevEap
+        }
+        try {
+            $verified = [bool](Test-ComputerSecureChannel -ErrorAction SilentlyContinue)
+            if ($verified) { $repairedStage = "nltest /sc_reset:$domain\$($dcInfo.dcHost)" }
+        } catch {}
     }
 
-    if ($repaired -or $verified) {
-        $changes += (Write-Change -Type 'domain' -Target $domain -Before 'trust broken' -After 'repaired in-place')
-        Write-Progress2 -Percent 90 -Text 'Refreshing Group Policy'
+    if (-not $verified) {
+        Write-Progress2 -Percent 84 -Text "Stage 3/3: Reset-ComputerMachinePassword on $($dcInfo.dcHost)"
+        try {
+            Reset-ComputerMachinePassword -Server $dcInfo.dcHost -Credential $cred -ErrorAction Stop
+            $verified = [bool](Test-ComputerSecureChannel -ErrorAction SilentlyContinue)
+            if ($verified) { $repairedStage = 'Reset-ComputerMachinePassword' }
+        } catch {
+            $stageMsgs += "Reset-ComputerMachinePassword failed: $($_.Exception.Message)"
+        }
+    }
+
+    if ($verified) {
+        $changes += (Write-Change -Type 'domain' -Target $domain -Before 'trust broken' -After "repaired in-place via $repairedStage")
+        Write-Progress2 -Percent 92 -Text 'Refreshing Group Policy'
         $gpExit = $null
         $gpOut = ''
         try {
@@ -499,7 +620,7 @@ try {
         } finally {
             $ErrorActionPreference = $prevEap
         }
-        $outMsgs = @($clockRes.messages)
+        $outMsgs = @($stageMsgs + $clockRes.messages)
         if ($gpExit -ne 0) {
             $outMsgs += if ($gpOut) { "gpupdate /force exited with ${gpExit}: $gpOut" } else { "gpupdate /force exited with ${gpExit}." }
         }
@@ -507,19 +628,20 @@ try {
         $gpoNote = if ($gpExit -eq 0) { 'GPO refreshed' } else { "GPO exit=$gpExit" }
         if (-not $clockRes.synced -and $null -ne $clockRes.absAfterSec -and $clockRes.absAfterSec -ge 240) {
             $st = 'warn'
-            $sum = "Domain trust repaired in-place ($domain), but clock skew remains high ($(Format-ClockSkew -OffsetSec $clockRes.afterSec -TargetHost $dcInfo.dcHost))"
+            $sum = "Domain trust repaired in-place ($domain via $repairedStage), but clock skew remains high ($(Format-ClockSkew -OffsetSec $clockRes.afterSec -TargetHost $dcInfo.dcHost))"
         } elseif (-not $clockRes.synced -or $gpExit -ne 0) {
             $st = 'warn'
-            $sum = "Domain trust repaired in-place ($domain) - $clockNote, $gpoNote"
+            $sum = "Domain trust repaired in-place ($domain via $repairedStage) - $clockNote, $gpoNote"
         } else {
             $st = 'ok'
-            $sum = "Domain trust repaired in-place ($domain) - no reboot required ($clockNote, $gpoNote)"
+            $sum = "Domain trust repaired in-place ($domain via $repairedStage) - no reboot required ($clockNote, $gpoNote)"
             $outMsgs += 'You can now run elevated apps using domain admin credentials.'
         }
         Write-Progress2 -Percent 100 -Text 'Done'
         Write-Result -Id 'repair_domain_trust' -Status $st -Summary $sum `
             -Data @{
                 repairedInPlace    = $true
+                repairedStage      = $repairedStage
                 trustHealthy       = $true
                 restartRequired    = $false
                 domain             = $domain
@@ -532,8 +654,8 @@ try {
         exit 0
     }
 
-    # In-place repair failed
-    $errMsgs = @()
+    # In-place repair failed across all 3 stages
+    $errMsgs = @($stageMsgs)
     if (-not $clockRes.synced -and $clockRes.messages.Count -gt 0) {
         $errMsgs += @($clockRes.messages)
     }

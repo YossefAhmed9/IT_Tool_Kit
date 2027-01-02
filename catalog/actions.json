@@ -315,7 +315,7 @@
     {
       "id": "repair_domain_trust",
       "name": "Domain Trust Repair",
-      "description": "Flush DNS, sync DC clock, and repair AD secure channel in-place (0 reboots), or rejoin from Workgroup.",
+      "description": "Reset public DNS to DHCP, recover AD services, purge Kerberos tickets, sync DC clock, auto-enable PC in AD via LDAP, and run 3-stage in-place trust repair (0 reboots).",
       "category": "repair",
       "script": "repair_domain_trust.ps1",
       "risk": "caution",
@@ -324,13 +324,36 @@
       "supportsUndo": false,
       "requiresCredentials": true,
       "params": [
+        { "name": "FixPublicDns", "type": "boolean", "default": true, "label": "Auto-reset static public DNS to DHCP" },
         { "name": "AllowFallbackUnjoin", "type": "boolean", "default": false, "label": "Fallback: Unjoin to Workgroup if repair fails" },
         { "name": "TargetDomain", "type": "string", "default": "", "label": "Target Domain", "modalOnly": true },
         { "name": "OUPath", "type": "string", "default": "", "label": "OU Path (optional)", "modalOnly": true }
       ],
-      "estimatedSeconds": 25,
-      "tags": ["domain", "ad", "trust", "login", "uac", "admin", "password", "secure channel", "kerberos", "rejoin", "repair"],
-      "commandPreview": "ipconfig /flushdns && w32tm /resync /force && Test-ComputerSecureChannel -Repair"
+      "estimatedSeconds": 30,
+      "tags": ["domain", "ad", "trust", "login", "uac", "admin", "password", "secure channel", "kerberos", "dns", "rejoin", "repair"],
+      "commandPreview": "Reset public DNS -> start AD services -> klist purge -> W32Time sync -> LDAP check -> 3-stage trust repair"
+    },
+    {
+      "id": "domain_fix_toolkit",
+      "name": "Domain Problem Solver (Multi-Method)",
+      "description": "Fix domain issues without local UAC: flush DNS & purge Kerberos tickets, check/re-enable PC in AD via LDAP, repair remotely via WinRM, or export standalone JARVIS/offline fix scripts.",
+      "category": "repair",
+      "script": "repair_domain_methods.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Method", "type": "string", "default": "UserQuickFix", "label": "Method", "modalOnly": true },
+        { "name": "TargetComputer", "type": "string", "default": "", "label": "Target PC", "modalOnly": true },
+        { "name": "TargetDomain", "type": "string", "default": "", "label": "Target Domain", "modalOnly": true },
+        { "name": "PcNameOverride", "type": "string", "default": "", "label": "PC Name Override", "modalOnly": true },
+        { "name": "CheckAccount", "type": "string", "default": "", "label": "Check Account", "modalOnly": true },
+        { "name": "OutputDir", "type": "string", "default": "", "label": "Output Folder", "modalOnly": true }
+      ],
+      "estimatedSeconds": 15,
+      "tags": ["domain", "ad", "ldap", "winrm", "remote", "kerberos", "klist", "dns", "trust", "jarvis", "offline", "no-uac", "repair"],
+      "commandPreview": "UserQuickFix | AdLdapCheckRepair | RemoteWinRM | ExportBundle (no local UAC required)"
     },
     {
       "id": "enable_local_admin",

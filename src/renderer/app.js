@@ -995,22 +995,24 @@ function renderDiagDetail(t) {
     : '';
 
   const integrityBlocked = Boolean(state.integrity && !state.integrity.ok);
+  const showDomainSolver = ['dom_dc_reach', 'dom_trust', 'dom_time_skew', 'dom_local_admins'].includes(t.id)
+    && (t.status === 'fail' || t.status === 'warn');
   const showEnableLocal = t.id === 'dom_local_admins' && (
     (t.data && Array.isArray(t.data.disabled) && t.data.disabled.length > 0) ||
     (t.data && Array.isArray(t.data.enabled) && t.data.enabled.length === 0)
   );
-  const localActionHtml = showEnableLocal
+  const localActionHtml = (showDomainSolver || showEnableLocal)
     ? `<div class="inline-actions" style="margin-top:10px;">
-        <button id="btn-diag-enable-local" class="retro-btn primary compact" ${integrityBlocked ? 'disabled' : ''}>[ ENABLE EXISTING LOCAL ACCOUNT ]</button>
-        ${!state.isAdmin ? '<button id="btn-diag-local-rescue" class="retro-btn compact">[ CAN\'T ELEVATE? RESCUE ]</button>' : ''}
+        ${showDomainSolver ? '<button id="btn-diag-domain-solver" class="retro-btn primary compact">[ OPEN DOMAIN SOLVER ]</button>' : ''}
+        ${showEnableLocal ? '<button id="btn-diag-enable-local" class="retro-btn compact" ' + (integrityBlocked ? 'disabled' : '') + '>[ ENABLE EXISTING LOCAL ACCOUNT ]</button>' : ''}
       </div>`
     : '';
 
   $('diag-detail-body').innerHTML = dataHtml + msgsHtml + localActionHtml;
+  const dsBtn = $('btn-diag-domain-solver');
+  if (dsBtn) dsBtn.onclick = () => openUacRescueModal();
   const enBtn = $('btn-diag-enable-local');
   if (enBtn) enBtn.onclick = () => openEnableLocalAdminModal();
-  const rBtn = $('btn-diag-local-rescue');
-  if (rBtn) rBtn.onclick = () => openUacRescueModal();
 }
 
 /* --- REPAIR (manifest-driven from catalog/actions.json) --- */
@@ -1074,7 +1076,7 @@ function renderRepairs() {
         <div class="inline-actions">
           ${r.supportsPreview ? '<button class="retro-btn compact" data-rep-mode="Preview">[ PREVIEW ]</button>' : ''}
           <button class="retro-btn primary compact" data-rep-mode="Apply" ${runLocked ? 'disabled' : ''}>[ RUN ]</button>
-          ${(r.id === 'repair_domain_trust' || r.id === 'time_sync' || r.id === 'enable_local_admin') && !state.isAdmin && !integrityBlocked ? '<button class="retro-btn compact" data-uac-rescue="1">[ UAC RESCUE ]</button>' : ''}
+          ${(r.id === 'repair_domain_trust' || r.id === 'time_sync') && !state.isAdmin && !integrityBlocked ? '<button class="retro-btn compact" data-uac-rescue="1">[ FIX WITHOUT UAC ]</button>' : ''}
           ${hasUndo ? `<button class="retro-btn compact" data-rep-mode="Undo" ${locked ? 'disabled' : ''}>[ UNDO ]</button>` : ''}
           <span class="badge hidden" id="rep-badge-${escapeHtml(r.id)}"></span>
         </div>
@@ -1095,6 +1097,10 @@ function renderRepairs() {
       const params = getActionParams(r, state.repairParams[r.id]);
       let runParams = params;
       let credPayload = null;
+      if (mode === 'Apply' && r.id === 'domain_fix_toolkit') {
+        await openUacRescueModal();
+        return;
+      }
       if (mode === 'Apply' && r.id === 'enable_local_admin') {
         const res = await openEnableLocalAdminModal();
         if (!res) return;
@@ -2853,15 +2859,19 @@ async function renderReports() {
 function buildJarvisCommands({ accountName = 'Administrator', isAdminMember = true, dcHost = 'DC-HOST', domain = 'DOMAIN.LOCAL' } = {}) {
   const clean = (v) => String(v || '').replace(/["\r\n']/g, '').trim();
   const acct = clean(accountName) || 'Administrator';
-  const dc = clean(dcHost) || 'bua-dc1.bua.local';
-  const dom = clean(domain) || 'BUA.local';
+  const dc = clean(dcHost) || 'DC-HOST';
+  const dom = clean(domain) || 'DOMAIN.LOCAL';
   const addAdminPart = isAdminMember ? '' : ` & net localgroup Administrators "${acct}" /add`;
+  const dnsResetPs = `$pub=@('8.8.8.8','8.8.4.4','1.1.1.1','1.0.0.1','9.9.9.9');Get-NetAdapter|Where-Object Status -eq 'Up'|ForEach-Object{$idx=$_.ifIndex;$d=(Get-DnsClientServerAddress -InterfaceIndex $idx -AddressFamily IPv4 -EA 0).ServerAddresses;if($d|Where-Object{$pub -contains $_}){Set-DnsClientServerAddress -InterfaceIndex $idx -ResetServerAddresses -EA 0}}`;
+  const svcAndNtpPs = `${dnsResetPs};foreach($s in 'Dnscache','LanmanWorkstation','Netlogon','W32Time'){Set-Service $s -StartupType Automatic -EA 0;Start-Service $s -EA 0};$u=New-Object Net.Sockets.UdpClient;$u.Client.ReceiveTimeout=2500;try{$u.Connect('${dc}',123);$b=New-Object byte[] 48;$b[0]=0x1B;$null=$u.Send($b,48);$r=$u.Receive([ref](New-Object Net.IPEndPoint([Net.IPAddress]::Any,0)));$i=[BitConverter]::ToUInt32([byte[]]@($r[43],$r[42],$r[41],$r[40]),0);Set-Date ((New-Object DateTime(1900,1,1,0,0,0,'Utc')).AddSeconds($i).ToLocalTime())}catch{}finally{$u.Close()}`;
   return {
+    allInOneDomainFix: `powershell -NoProfile -ExecutionPolicy Bypass -Command "${svcAndNtpPs}" & reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time\\Config" /v MaxPosPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f & reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time\\Config" /v MaxNegPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f & w32tm /config /syncfromflags:domhier /update & w32tm /resync /rediscover /force & ipconfig /flushdns & ipconfig /registerdns & klist -li 0x3e7 purge & nltest /sc_reset:${dom}\\${dc} & gpupdate /force`,
+    resetPublicDns: `powershell -NoProfile -ExecutionPolicy Bypass -Command "${dnsResetPs}" & ipconfig /flushdns & ipconfig /registerdns`,
     enableOnly: `net user "${acct}" /active:yes${addAdminPart}`,
     enableWithPwd: `net user "${acct}" "YourNewPass123!" /active:yes & net localgroup Administrators "${acct}" /add & powershell -NoProfile -Command "$u=[ADSI]'WinNT://./${acct},user';$u.UserFlags=($u.UserFlags.Value -bor 0x10000);$u.SetInfo()"`,
     fixClock: `sc config w32time start= auto & reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time\\Config" /v MaxPosPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f & reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time\\Config" /v MaxNegPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f & net stop w32time & net start w32time & w32tm /config /syncfromflags:domhier /update & w32tm /resync /rediscover /force & w32tm /stripchart /computer:${dc} /dataonly /samples:1`,
     forceStepClock: `powershell -NoProfile -Command "$u=New-Object Net.Sockets.UdpClient;$u.Client.ReceiveTimeout=2500;$u.Connect('${dc}',123);$b=New-Object byte[] 48;$b[0]=0x1B;$null=$u.Send($b,48);$r=$u.Receive([ref](New-Object Net.IPEndPoint([Net.IPAddress]::Any,0)));$u.Close();$i=[BitConverter]::ToUInt32([byte[]]@($r[43],$r[42],$r[41],$r[40]),0);Set-Date ((New-Object DateTime(1900,1,1,0,0,0,'Utc')).AddSeconds($i).ToLocalTime())" & w32tm /resync /force`,
-    verifyTrust: `nltest /sc_verify:${dom} & gpupdate /force & net user & net localgroup Administrators`,
+    verifyTrust: `nltest /sc_reset:${dom}\\${dc} & nltest /sc_verify:${dom} & gpupdate /force & net localgroup Administrators`,
   };
 }
 
@@ -3096,7 +3106,7 @@ async function openEnableLocalAdminModal() {
 }
 
 async function openUacRescueModal() {
-  setBusy(1, 'DIAGNOSING UAC');
+  setBusy(1, 'ANALYZING DOMAIN');
   let tests = [];
   try {
     const res = await window.ittoolkit.diagnose.runOne('diag_domain.ps1', '');
@@ -3116,17 +3126,31 @@ async function openUacRescueModal() {
   const skew = byId.get('dom_time_skew');
   const la = byId.get('dom_local_admins');
 
-  const netbios = (mem && mem.data && mem.data.netbios) || 'DOMAIN';
-  const localAdmins = (la && la.data && Array.isArray(la.data.enabled)) ? la.data.enabled : [];
-  const disabledLocalAdmins = (la && la.data && Array.isArray(la.data.disabled)) ? la.data.disabled : [];
+  const memData = (mem && mem.data) || {};
+  const dcData = (dc && dc.data) || {};
+  const trustData = (trust && trust.data) || {};
   const skewData = (skew && skew.data) || {};
+  const laData = (la && la.data) || {};
+
+  const netbios = memData.netbios || 'DOMAIN';
+  const targetDomain = memData.domain || (state.identity && state.identity.partOfDomain ? state.identity.domainOrWorkgroup : '');
+  const targetDc = dcData.dcHost || skewData.dcHost || '';
+  const targetPc = memData.pcName || (state.identity && state.identity.pcName) || '';
+  const cachedLogons = memData.cachedLogonsCount;
+  const localAdmins = Array.isArray(laData.enabled) ? laData.enabled : [];
+  const disabledLocalAdmins = Array.isArray(laData.disabled) ? laData.disabled : [];
+  const svcs = trustData.services || {};
+  const netlogonStatus = (svcs.Netlogon && svcs.Netlogon.status) || 'Unknown';
+  const w32Status = (svcs.W32Time && svcs.W32Time.status) || 'Unknown';
+  const winrmStatus = (svcs.WinRM && svcs.WinRM.status) || 'Unknown';
   const hasSkewFail = skew && skew.status === 'fail';
   const hasSkewWarn = skew && skew.status === 'warn';
   const hasTrustFail = trust && trust.status === 'fail';
   const hasDcFail = dc && dc.status === 'fail';
+  const integrityBlocked = Boolean(state.integrity && !state.integrity.ok);
 
   let causeCls = 'info';
-  let causeText = 'No obvious domain UAC blocker detected. Verify your username format and that the admin account is not locked in AD.';
+  let causeText = 'Choose any repair method below — Methods 1–4 require zero local UAC elevation.';
   if (hasSkewFail) {
     causeCls = 'error';
     causeText = `ROOT CAUSE: Kerberos clock skew — ${escapeHtml(skew.summary)}`;
@@ -3136,49 +3160,46 @@ async function openUacRescueModal() {
   } else if (hasDcFail) {
     causeCls = 'error';
     causeText = `ROOT CAUSE: Domain Controller unreachable — ${escapeHtml(dc.summary)}`;
-  } else if (hasSkewWarn || (trust && trust.status === 'warn')) {
+  } else if (hasSkewWarn || (trust && trust.status === 'warn') || (dc && dc.status === 'warn')) {
     causeCls = 'warning';
     const parts = [];
     if (hasSkewWarn) parts.push(skew.summary);
     if (trust && trust.status === 'warn') parts.push(trust.summary);
+    if (dc && dc.status === 'warn') parts.push(dc.summary);
     causeText = `WARNING: ${escapeHtml(parts.join(' | '))}`;
   }
 
   const clockCompareHtml = (skewData.localTime && skewData.dcTime)
-    ? `<div class="kv-grid" style="margin:10px 0;">
-        <div><div class="kv-label">PC Clock (Now)</div><div class="kv-value mono"><b>${escapeHtml(skewData.localTime)}</b></div></div>
+    ? `<div class="kv-grid" style="margin:8px 0 0 0;">
+        <div><div class="kv-label">PC Clock</div><div class="kv-value mono"><b>${escapeHtml(skewData.localTime)}</b></div></div>
         <div><div class="kv-label">DC Clock (${escapeHtml(skewData.dcHost || 'DC')})</div><div class="kv-value mono"><b>${escapeHtml(skewData.dcTime)}</b></div></div>
       </div>`
     : '';
 
-  const localBtnsHtml = localAdmins.length
-    ? localAdmins.map((u) => {
-      const sam = `.\\${u}`;
-      return `<button class="retro-btn compact primary" data-copy-sam="${escapeHtml(sam)}">[ COPY ${escapeHtml(sam)} ]</button>`;
-    }).join(' ')
-    : disabledLocalAdmins.length
-      ? `<span class="badge warning">Disabled local admin(s) on this PC: ${escapeHtml(disabledLocalAdmins.map((u) => `.\\${u}`).join(', '))} (elevate via Method 2/3, then use Repair &rarr; Enable Existing Local Admin)</span>`
-      : '<span class="badge warning">No enabled local admin detected</span>';
+  const svcSummaryHtml = memData.partOfDomain
+    ? `<div class="mono muted" style="margin-top:6px;">Services: Netlogon=<b>${escapeHtml(netlogonStatus)}</b> &middot; W32Time=<b>${escapeHtml(w32Status)}</b> &middot; WinRM=<b>${escapeHtml(winrmStatus)}</b> &middot; CachedLogonsCount=<b>${escapeHtml(cachedLogons !== null && cachedLogons !== undefined ? cachedLogons : '?')}</b></div>`
+    : '';
 
-  const uefiNote = `<div class="callout ${hasSkewFail ? 'warning' : 'info'}" style="margin-top:10px;">
-    <div>
-      <b>Method 3 &mdash; Zero-Password BIOS/UEFI Clock Fix${hasSkewFail ? ' (Recommended if no local password)' : ''}</b>
-      <div class="mono" style="margin-top:4px;">Hold <b>Shift + Restart</b> &rarr; Troubleshoot &rarr; Advanced options &rarr; <b>UEFI Firmware Settings</b> &rarr; set BIOS clock to <b>${escapeHtml(skewData.dcTime || 'actual local time')}</b> &rarr; Save &amp; Reboot. All UAC prompts &amp; installers will immediately accept Domain Admin credentials.</div>
-    </div>
-  </div>`;
+  const cachedAdviceHtml = cachedLogons === 0
+    ? '<div class="mono" style="color: var(--error); margin-top:4px;">CachedLogonsCount=<b>0</b> — offline cached domain logon is <b>BLOCKED by GPO</b> on this PC.</div>'
+    : `<div class="mono" style="margin-top:4px;">CachedLogonsCount=<b>${escapeHtml(cachedLogons !== null && cachedLogons !== undefined ? cachedLogons : '10')}</b> — unplug Ethernet &rarr; sign in as <b>${escapeHtml(netbios)}\\DomainAdmin</b> &rarr; plug Ethernet back in.</div>`;
+
+  const localBtnsHtml = localAdmins.length
+    ? localAdmins.map((u) => `<button type="button" class="retro-btn compact" data-copy-sam=".\\${escapeHtml(u)}">[ COPY .\\${escapeHtml(u)} ]</button>`).join(' ')
+    : disabledLocalAdmins.length
+      ? `<span class="badge warning">Disabled: ${escapeHtml(disabledLocalAdmins.map((u) => `.\\${u}`).join(', '))}</span>`
+      : '<span class="muted mono">None enabled</span>';
 
   const targetAcct = disabledLocalAdmins[0] || localAdmins[0] || 'Administrator';
-  const targetDomain = (mem && mem.data && mem.data.domain) || (state.identity && state.identity.partOfDomain ? state.identity.domainOrWorkgroup : 'BUA.local');
-  const targetDc = (dc && dc.data && dc.data.dcHost) || skewData.dcHost || 'bua-dc1.bua.local';
   const jarvis = buildJarvisCommands({
     accountName: targetAcct,
     isAdminMember: true,
-    dcHost: targetDc,
-    domain: targetDomain,
+    dcHost: targetDc || 'DC-HOST',
+    domain: targetDomain || 'DOMAIN.LOCAL',
   });
 
   await openFormModal({
-    title: 'Domain & UAC Deadlock Rescue',
+    title: 'Domain Problem Solver — Multi-Method (No UAC Required)',
     okLabel: 'CLOSE',
     hideCancel: true,
     html: `
@@ -3186,48 +3207,197 @@ async function openUacRescueModal() {
         <div>
           <div class="mono"><b>${causeText}</b></div>
           ${clockCompareHtml}
+          ${svcSummaryHtml}
         </div>
       </div>
+
       <div class="env-card">
-        <b>JARVIS Terminal (SYSTEM CMD &mdash; No UAC Needed)</b>
-        <div class="mono muted" style="margin-top:4px;">Paste into JARVIS CMD terminal (runs as SYSTEM). Auto-filled for <b>${escapeHtml(targetDc)}</b> / <b>.\\${escapeHtml(targetAcct)}</b>.</div>
+        <b>Method 1 &mdash; Instant User-Mode Fix (0 UAC)</b>
+        <div class="mono muted" style="margin-top:4px;">Flushes DNS, purges stale user Kerberos tickets, refreshes user GPO, and re-checks DC/clock/services.</div>
         <div class="inline-actions" style="margin-top:8px;">
-          <button type="button" id="btn-jarvis-clock" class="retro-btn primary compact">[ COPY CLOCK FIX + W32TIME HARDEN CMD ]</button>
-          <button type="button" id="btn-jarvis-step" class="retro-btn compact">[ COPY DC NTP FORCE-STEP CMD ]</button>
-          <button type="button" id="btn-jarvis-enable" class="retro-btn compact">[ COPY ENABLE EXISTING ACCOUNT CMD ]</button>
-          <button type="button" id="btn-jarvis-verify" class="retro-btn compact">[ COPY VERIFY TRUST CMD ]</button>
+          <button type="button" id="btn-dom-m1-run" class="retro-btn primary compact" ${integrityBlocked ? 'disabled' : ''}>[ RUN FLUSH DNS + KERBEROS PURGE + USER GPO ]</button>
         </div>
+        <div id="dom-m1-out" class="repair-out mono hidden" style="margin-top:8px;"></div>
       </div>
+
       <div class="env-card">
-        <div class="env-card-head">
-          <b>Method 1 &mdash; Local Break-Glass Admin (Fastest, bypasses AD/Kerberos)</b>
-          <div class="inline-actions">${localBtnsHtml}</div>
+        <b>Method 2 &mdash; Active Directory Direct Check &amp; Re-Enable via LDAP (0 Local UAC)</b>
+        <div class="mono muted" style="margin-top:4px;">Connects straight to the Domain Controller over LDAP: re-enables/unlocks <b>${escapeHtml(targetPc || 'PC')}$</b> in AD and checks whether an admin account is locked/disabled/expired.</div>
+        <div class="two-col" style="margin-top:8px; gap:8px;">
+          <div class="form-field" style="margin:0;"><label for="dm-ldap-domain">Domain</label><input id="dm-ldap-domain" type="text" value="${escapeHtml(targetDomain)}" placeholder="campus.edu" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-ldap-check">Check Account (Optional)</label><input id="dm-ldap-check" type="text" placeholder="Same as admin user" autocomplete="off" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-ldap-user">Domain Admin User</label><input id="dm-ldap-user" type="text" placeholder="${escapeHtml(netbios)}\\admin" autocomplete="off" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-ldap-pass">Password (memory pipe only)</label><input id="dm-ldap-pass" type="password" autocomplete="off" /></div>
         </div>
-        <div class="mono muted" style="margin-top:6px;">At the UAC prompt &rarr; <b>More choices</b> &rarr; <b>Use a different account</b> &rarr; paste the <code>.\\LocalAdmin</code> username above.</div>
         <div class="inline-actions" style="margin-top:8px;">
-          <button id="btn-rescue-elevate" class="retro-btn primary compact">[ LAUNCH ELEVATE (UAC) ]</button>
+          <button type="button" id="btn-dom-m2-run" class="retro-btn primary compact" ${integrityBlocked ? 'disabled' : ''}>[ CHECK &amp; FIX PC IN AD (LDAP) ]</button>
         </div>
+        <div id="dom-m2-out" class="repair-out mono hidden" style="margin-top:8px;"></div>
       </div>
+
       <div class="env-card">
-        <b>Method 2 &mdash; Cached Domain Admin Logon (No local password needed)</b>
-        <ol class="mono" style="margin:6px 0 0 18px; padding:0; line-height:1.5;">
-          <li>Unplug Ethernet (forces offline cached logon).</li>
-          <li>Switch User and sign in as <b>${escapeHtml(netbios)}\\DomainAdmin</b>.</li>
-          <li>Plug Ethernet back in once logged in.</li>
-          <li>Open IT Toolkit and run <b>Force Time Sync</b> or <b>Domain Trust Repair</b>.</li>
-        </ol>
+        <b>Method 3 &mdash; Remote Fix via WinRM (0 Local UAC)</b>
+        <div class="mono muted" style="margin-top:4px;">Repairs DNS, AD services, W32Time/clock, SYSTEM Kerberos tickets, and secure channel remotely over WinRM (5985/5986).</div>
+        <div class="two-col" style="margin-top:8px; gap:8px;">
+          <div class="form-field" style="margin:0;"><label for="dm-winrm-host">Target PC (Hostname / IP)</label><input id="dm-winrm-host" type="text" value="${escapeHtml(targetPc)}" placeholder="LAB-PC-01" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-winrm-domain">Domain (Optional)</label><input id="dm-winrm-domain" type="text" value="${escapeHtml(targetDomain)}" placeholder="campus.edu" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-winrm-user">Admin User</label><input id="dm-winrm-user" type="text" placeholder="${escapeHtml(netbios)}\\admin" autocomplete="off" /></div>
+          <div class="form-field" style="margin:0;"><label for="dm-winrm-pass">Password (memory pipe only)</label><input id="dm-winrm-pass" type="password" autocomplete="off" /></div>
+        </div>
+        <div class="inline-actions" style="margin-top:8px;">
+          <button type="button" id="btn-dom-m3-run" class="retro-btn primary compact" ${integrityBlocked ? 'disabled' : ''}>[ RUN REMOTE WINRM FIX ]</button>
+        </div>
+        <div id="dom-m3-out" class="repair-out mono hidden" style="margin-top:8px;"></div>
       </div>
-      ${uefiNote}
-      <div class="kv-label mono" style="margin-top:8px;">Once elevated, running <b>Force Time Sync</b> or <b>Domain Trust Repair</b> permanently sets W32Time to Automatic + unlimited phase correction so future CMOS drifts auto-heal at boot.</div>`,
+
+      <div class="env-card">
+        <b>Method 4 &mdash; RMM / JARVIS SYSTEM One-Liner &amp; Export Offline Fix Bundle (0 UAC)</b>
+        <div class="mono muted" style="margin-top:4px;">No passwords saved. Auto-filled for <b>${escapeHtml(targetDc || 'DC-HOST')}</b> / <b>${escapeHtml(targetDomain || 'DOMAIN.LOCAL')}</b>.</div>
+        <div class="inline-actions" style="margin-top:8px;">
+          <button type="button" id="btn-jarvis-all" class="retro-btn primary compact">[ COPY ALL-IN-ONE SYSTEM DOMAIN FIX ]</button>
+          <button type="button" id="btn-dom-m4-export" class="retro-btn compact" ${integrityBlocked ? 'disabled' : ''}>[ EXPORT OFFLINE FIX BUNDLE (.ps1 + .cmd) ]</button>
+        </div>
+        <div class="inline-actions" style="margin-top:6px;">
+          <button type="button" id="btn-jarvis-clock" class="retro-btn compact">[ COPY CLOCK + W32TIME ]</button>
+          <button type="button" id="btn-jarvis-step" class="retro-btn compact">[ COPY DC NTP STEP ]</button>
+          <button type="button" id="btn-jarvis-dns" class="retro-btn compact">[ COPY RESET DNS ]</button>
+          <button type="button" id="btn-jarvis-verify" class="retro-btn compact">[ COPY VERIFY/RESET TRUST ]</button>
+        </div>
+        <div id="dom-m4-out" class="repair-out mono hidden" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="env-card">
+        <b>Method 5 &mdash; Physical / Offline Alternatives</b>
+        <div class="mono" style="margin-top:4px;"><b>Cached Domain Admin Logon:</b></div>
+        ${cachedAdviceHtml}
+        <div class="mono" style="margin-top:8px;"><b>Zero-Password BIOS/UEFI Clock Fix${hasSkewFail ? ' (Recommended for high clock skew)' : ''}:</b> Hold <b>Shift + Restart</b> &rarr; Troubleshoot &rarr; Advanced options &rarr; <b>UEFI Firmware Settings</b> &rarr; set clock to <b>${escapeHtml(skewData.dcTime || 'actual local time')}</b> &rarr; Save &amp; Reboot.</div>
+        <div class="inline-actions" style="margin-top:8px;">
+          <span class="kv-label" style="margin:0;">Existing Local Admin(s):</span>
+          ${localBtnsHtml}
+        </div>
+      </div>`,
     onRender: (root) => {
+      const renderBox = (sel, res) => {
+        const el = root.querySelector(sel);
+        if (!el) return;
+        el.classList.remove('hidden');
+        const lines = [res.summary];
+        if (Array.isArray(res.changed) && res.changed.length > 0) {
+          lines.push(...res.changed.map((c) => `• [${c.type}] ${c.target} -> ${c.after}`));
+        }
+        if (Array.isArray(res.messages) && res.messages.length > 0) {
+          lines.push(...res.messages);
+        }
+        el.innerHTML = linkifyText(lines.filter(Boolean).join('\n'));
+      };
+
+      const m1Btn = root.querySelector('#btn-dom-m1-run');
+      if (m1Btn) {
+        m1Btn.onclick = async () => {
+          m1Btn.disabled = true;
+          try {
+            const r = await window.ittoolkit.actions.run('domain_fix_toolkit', 'Apply', { Method: 'UserQuickFix', TargetDomain: targetDomain });
+            renderBox('#dom-m1-out', r);
+            showToast(r.summary, r.status === 'ok' ? 'success' : 'warning', 4500);
+          } finally {
+            m1Btn.disabled = integrityBlocked;
+          }
+        };
+      }
+
+      const m2Btn = root.querySelector('#btn-dom-m2-run');
+      if (m2Btn) {
+        m2Btn.onclick = async () => {
+          const domVal = root.querySelector('#dm-ldap-domain').value.trim();
+          const chkVal = root.querySelector('#dm-ldap-check').value.trim();
+          const usrVal = root.querySelector('#dm-ldap-user').value.trim();
+          const pwdEl = root.querySelector('#dm-ldap-pass');
+          const pwdVal = pwdEl.value;
+          pwdEl.value = '';
+          if (!domVal || !usrVal || !pwdVal) {
+            renderBox('#dom-m2-out', { summary: 'Domain, Domain Admin User, and Password are required.', changed: [], messages: [] });
+            return;
+          }
+          let creds = { username: usrVal, password: pwdVal };
+          m2Btn.disabled = true;
+          try {
+            const r = await window.ittoolkit.actions.run('domain_fix_toolkit', 'Apply', {
+              Method: 'AdLdapCheckRepair',
+              TargetDomain: domVal,
+              CheckAccount: chkVal,
+              _credentials: creds,
+            });
+            renderBox('#dom-m2-out', r);
+            showToast(r.summary, r.status === 'ok' ? 'success' : r.status === 'warn' ? 'warning' : 'error', 5000);
+          } finally {
+            creds.password = '';
+            creds = null;
+            m2Btn.disabled = integrityBlocked;
+          }
+        };
+      }
+
+      const m3Btn = root.querySelector('#btn-dom-m3-run');
+      if (m3Btn) {
+        m3Btn.onclick = async () => {
+          const hostVal = root.querySelector('#dm-winrm-host').value.trim();
+          const domVal = root.querySelector('#dm-winrm-domain').value.trim();
+          const usrVal = root.querySelector('#dm-winrm-user').value.trim();
+          const pwdEl = root.querySelector('#dm-winrm-pass');
+          const pwdVal = pwdEl.value;
+          pwdEl.value = '';
+          if (!hostVal || !usrVal || !pwdVal) {
+            renderBox('#dom-m3-out', { summary: 'Target PC, Admin User, and Password are required.', changed: [], messages: [] });
+            return;
+          }
+          let creds = { username: usrVal, password: pwdVal };
+          m3Btn.disabled = true;
+          try {
+            const r = await window.ittoolkit.actions.run('domain_fix_toolkit', 'Apply', {
+              Method: 'RemoteWinRM',
+              TargetComputer: hostVal,
+              TargetDomain: domVal,
+              _credentials: creds,
+            });
+            renderBox('#dom-m3-out', r);
+            showToast(r.summary, r.status === 'ok' ? 'success' : r.status === 'warn' ? 'warning' : 'error', 5000);
+          } finally {
+            creds.password = '';
+            creds = null;
+            m3Btn.disabled = integrityBlocked;
+          }
+        };
+      }
+
+      const m4Btn = root.querySelector('#btn-dom-m4-export');
+      if (m4Btn) {
+        m4Btn.onclick = async () => {
+          m4Btn.disabled = true;
+          try {
+            const r = await window.ittoolkit.actions.run('domain_fix_toolkit', 'Apply', {
+              Method: 'ExportBundle',
+              TargetDomain: targetDomain,
+            });
+            renderBox('#dom-m4-out', r);
+            showToast(r.summary, r.status === 'ok' ? 'success' : 'error', 5000);
+            if (r.status === 'ok' && r.data && r.data.bundleDir) {
+              window.ittoolkit.system.openPath(r.data.bundleDir);
+            }
+          } finally {
+            m4Btn.disabled = integrityBlocked;
+          }
+        };
+      }
+
       const bindCopy = (id, text, label) => {
         const b = root.querySelector(id);
         if (b) b.onclick = () => copyCmdToClipboard(text, label);
       };
-      bindCopy('#btn-jarvis-clock', jarvis.fixClock, 'Clock Fix + W32Time Harden CMD');
-      bindCopy('#btn-jarvis-step', jarvis.forceStepClock, 'DC NTP Force-Step CMD');
-      bindCopy('#btn-jarvis-enable', jarvis.enableOnly, `Enable .\\${targetAcct} CMD`);
-      bindCopy('#btn-jarvis-verify', jarvis.verifyTrust, 'Verify Trust CMD');
+      bindCopy('#btn-jarvis-all', jarvis.allInOneDomainFix, 'All-in-One SYSTEM Domain Fix CMD');
+      bindCopy('#btn-jarvis-clock', jarvis.fixClock, 'Clock + W32Time Harden CMD');
+      bindCopy('#btn-jarvis-step', jarvis.forceStepClock, 'DC NTP Step CMD');
+      bindCopy('#btn-jarvis-dns', jarvis.resetPublicDns, 'Reset Public DNS CMD');
+      bindCopy('#btn-jarvis-verify', jarvis.verifyTrust, 'Verify/Reset Trust CMD');
 
       root.querySelectorAll('[data-copy-sam]').forEach((btn) => {
         btn.onclick = async () => {
@@ -3240,17 +3410,9 @@ async function openUacRescueModal() {
           }
         };
       });
-      const elBtn = root.querySelector('#btn-rescue-elevate');
-      if (elBtn) {
-        elBtn.onclick = async () => {
-          const ok = await window.ittoolkit.system.elevate();
-          if (!ok) {
-            showToast('Elevation cancelled or failed — use Method 1, 2, or 3 above', 'warning', 4500);
-          }
-        };
-      }
     },
   });
+  $('form-modal-body').innerHTML = '';
 }
 
 /* --- EVENTS --- */
@@ -3748,14 +3910,13 @@ async function init() {
     addBootLine('REQUESTING ADMINISTRATOR ELEVATION...');
     const elevated = await window.ittoolkit.system.elevate();
     if (elevated) return;
-    showToast('Running in USER mode — click [ CAN\'T ELEVATE? ] if UAC rejected credentials', 'warning', 5500);
+    showToast('Running in USER mode — click [ FIX DOMAIN ] to diagnose & repair domain issues without elevation', 'warning', 5500);
   }
 
   $('pc-user').textContent = `${d.pcName || 'PC'} \\ ${d.userName || 'USER'}`;
   $('admin-badge').textContent = state.isAdmin ? 'ADMIN' : 'USER';
   $('admin-badge').className = `badge ${state.isAdmin ? 'success' : 'primary'}`;
   $('btn-elevate').classList.toggle('hidden', state.isAdmin);
-  $('btn-uac-rescue').classList.toggle('hidden', state.isAdmin);
   $('led-net').className = `led ${state.internetUp ? 'success' : 'error'}`;
   $('lbl-net').textContent = state.internetUp ? 'INTERNET' : 'NO INTERNET';
   $('led-winget').className = `led ${state.wingetAvailable ? 'success' : ''}`;

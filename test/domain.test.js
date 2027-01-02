@@ -317,6 +317,7 @@ test('PowerShell parser reports 0 syntax errors on modified domain and time scri
     path.join(REPO_ROOT, 'scripts', 'common', 'common.ps1'),
     path.join(REPO_ROOT, 'scripts', 'diag_domain.ps1'),
     path.join(REPO_ROOT, 'scripts', 'repair_domain_trust.ps1'),
+    path.join(REPO_ROOT, 'scripts', 'repair_domain_methods.ps1'),
     path.join(REPO_ROOT, 'scripts', 'repair_enable_local_admin.ps1'),
     path.join(REPO_ROOT, 'scripts', 'fix_run.ps1'),
   ];
@@ -456,4 +457,104 @@ test('auto-elevation setting, pending install persistence, and --no-auto-elevate
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('domain_fix_toolkit manifest, enriched diag_domain, and repair_domain_trust FixPublicDns validate cleanly', async () => {
+  const engine = makeEngine(REPO_ROOT);
+  const manifest = engine.loadActions();
+  assert.deepEqual(manifest.errors, []);
+
+  const solver = manifest.actions.find((a) => a.id === 'domain_fix_toolkit');
+  assert.ok(solver, 'Missing domain_fix_toolkit action');
+  assert.equal(solver.category, 'repair');
+  assert.equal(solver.needsAdmin, false);
+  assert.equal(solver.supportsPreview, true);
+  assert.equal(solver.supportsUndo, false);
+
+  const trust = manifest.actions.find((a) => a.id === 'repair_domain_trust');
+  assert.ok(trust.params.some((p) => p.name === 'FixPublicDns' && p.type === 'boolean' && p.default === true));
+
+  const diagRes = await engine.runScript('diag_domain.ps1', [], 60000, null, { silent: true });
+  assert.equal(diagRes.status, 'ok');
+  assert.equal(diagRes.data.tests.length, 5);
+  const mem = diagRes.data.tests.find((t) => t.id === 'dom_membership');
+  const trustT = diagRes.data.tests.find((t) => t.id === 'dom_trust');
+  const skewT = diagRes.data.tests.find((t) => t.id === 'dom_time_skew');
+  const laT = diagRes.data.tests.find((t) => t.id === 'dom_local_admins');
+
+  assert.equal('cachedLogonsCount' in mem.data, true);
+  assert.ok(trustT.data.services && trustT.data.services.Netlogon && trustT.data.services.W32Time);
+  if (skewT.status !== 'unsupported' && skewT.data.dcHost) {
+    assert.ok(skewT.data.timeZoneId !== undefined);
+  }
+  assert.equal(typeof laT.data.lapsConfigured, 'boolean');
+  assert.equal(engine.verifyIntegrity().ok, true);
+});
+
+test('repair_domain_methods.ps1 Preview, UserQuickFix, ExportBundle, RemoteWinRM guard, and CLI work un-elevated', async () => {
+  const engine = makeEngine(REPO_ROOT);
+
+  const prev = await engine.runAction('domain_fix_toolkit', 'Preview', {});
+  assert.ok(['ok', 'warn'].includes(prev.status), prev.summary);
+  assert.equal(prev.needsAdmin, false);
+  assert.ok(Array.isArray(prev.data.methods) && prev.data.methods.length === 4);
+  const methodIds = prev.data.methods.map((m) => m.id);
+  for (const id of ['UserQuickFix', 'AdLdapCheckRepair', 'RemoteWinRM', 'ExportBundle']) {
+    assert.ok(methodIds.includes(id), `Missing method ${id}`);
+  }
+
+  const undo = await engine.runScript('repair_domain_methods.ps1', ['-Mode', 'Undo'], 30000, null, { silent: true });
+  assert.equal(undo.status, 'unsupported');
+
+  const quick = await engine.runAction('domain_fix_toolkit', 'Apply', { Method: 'UserQuickFix' });
+  assert.ok(['ok', 'warn'].includes(quick.status), quick.summary);
+  assert.equal(quick.data.method, 'UserQuickFix');
+  assert.ok(Array.isArray(quick.changed) && quick.changed.length >= 2);
+
+  const badHost = await engine.runAction('domain_fix_toolkit', 'Apply', {
+    Method: 'RemoteWinRM',
+    TargetComputer: 'bad host;whoami',
+    _credentials: { username: 'CAMPUS\\admin', password: 'ignored' },
+  });
+  assert.equal(badHost.status, 'fail');
+  assert.equal(badHost.data.blocked, true);
+
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ittoolkit-dom-bundle-'));
+  try {
+    const exp = await engine.runAction('domain_fix_toolkit', 'Apply', {
+      Method: 'ExportBundle',
+      OutputDir: outDir,
+      PcNameOverride: 'LAB-PC-99',
+      TargetDomain: 'campus.edu',
+    });
+    assert.equal(exp.status, 'ok', exp.summary);
+    assert.equal(exp.data.files.length, 4);
+    const dir = exp.data.bundleDir;
+    for (const fname of [
+      'Fix-Domain-LAB-PC-99.ps1',
+      'Run-Fix-Domain.cmd',
+      'JARVIS_OneLiner.txt',
+      'Remote_Fix_From_TechPC.ps1',
+    ]) {
+      const full = path.join(dir, fname);
+      assert.equal(fs.existsSync(full), true, `Missing exported bundle file: ${fname}`);
+      const content = fs.readFileSync(full, 'utf8');
+      assert.equal(content.includes('YourNewPass'), false, `${fname} must not contain hardcoded passwords`);
+      assert.equal(content.includes('ignored'), false, `${fname} must not leak credentials`);
+    }
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+
+  const electronExe = path.join(REPO_ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+  const cliRes = spawnSync(electronExe, ['.', '--run', 'domain_fix_toolkit', '--mode', 'Preview', '--json'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    timeout: 60000,
+    windowsHide: true,
+  });
+  assert.equal(cliRes.status, 0, cliRes.stderr);
+  const cliJson = JSON.parse(cliRes.stdout.trim().split(/\r?\n/).pop());
+  assert.equal(cliJson.id, 'domain_fix_toolkit');
+  assert.equal(cliJson.needsAdmin, false);
 });
