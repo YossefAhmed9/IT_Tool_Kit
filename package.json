@@ -6,8 +6,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test --test-concurrency=2 test/*.test.js",
-    "test:unit": "node --test test/engine.test.js test/health_score.test.js",
+    "test:unit": "node --test test/engine.test.js test/health_score.test.js test/security.test.js test/network.unit.test.js test/troubleshoot.unit.test.js test/packages.unit.test.js test/hardware.unit.test.js test/provisioning.unit.test.js test/assets_healthv2.unit.test.js test/recovery.unit.test.js test/fleet.unit.test.js test/integrations.unit.test.js test/release.unit.test.js",
     "integrity": "node tools/generate_integrity.js",
+    "release:manifest": "node tools/generate_release_manifest.js",
     "build": "node tools/generate_integrity.js && electron-builder --win portable"
   },
   "license": "MIT",

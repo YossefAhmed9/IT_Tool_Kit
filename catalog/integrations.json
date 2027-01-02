@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "tools": [
+    {
+      "id": "builtin_processes",
+      "name": "Built-in Process Explorer",
+      "kind": "builtin",
+      "actionId": "internals_process_control",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Inspects PIDs, Authenticode status, parent/child tree, and TCP ports."
+    },
+    {
+      "id": "builtin_tcpview",
+      "name": "Built-in TCP/UDP Connections",
+      "kind": "builtin",
+      "actionId": "net_connections",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Lists listening TCP/UDP ports and established TCP connections mapped to PID/process."
+    },
+    {
+      "id": "builtin_autoruns",
+      "name": "Built-in Autoruns Manager",
+      "kind": "builtin",
+      "actionId": "internals_autoruns",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Lists, disables, and re-enables Run/RunOnce, Startup folder, and logon tasks."
+    },
+    {
+      "id": "builtin_driverstore",
+      "name": "Driver Store Inspector",
+      "kind": "builtin",
+      "actionId": "adv_driverstore",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Parses pnputil /enum-drivers into structured signed/unsigned driver store rows."
+    },
+    {
+      "id": "builtin_minidump",
+      "name": "Crash Dump / Minidump Analyzer",
+      "kind": "builtin",
+      "actionId": "adv_minidump",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Lists Minidump/MEMORY.DMP files and correlates BugCheck 1001 and Kernel-Power 41 events."
+    },
+    {
+      "id": "builtin_events",
+      "name": "Advanced Event Correlator",
+      "kind": "builtin",
+      "actionId": "adv_events",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Groups recent System and Application error events by provider and Event ID."
+    },
+    {
+      "id": "builtin_rammap",
+      "name": "Memory Usage Breakdown",
+      "kind": "builtin",
+      "actionId": "adv_rammap",
+      "publisher": "IT Toolkit",
+      "sourceUrl": "https://github.com/YossefAhmed9/IT_Tool_Kit",
+      "license": "MIT",
+      "redistributionAllowed": true,
+      "verificationMethod": "integrity.json SHA-256",
+      "notes": "Reports physical, committed, cached, and pool memory plus top 15 memory consumers."
+    },
+    {
+      "id": "ext_procexp",
+      "name": "Sysinternals Process Explorer",
+      "kind": "external",
+      "publisher": "Microsoft Sysinternals",
+      "sourceUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer",
+      "license": "Microsoft Sysinternals EULA",
+      "redistributionAllowed": false,
+      "verificationMethod": "Authenticode Microsoft signature & optional SHA-256 check",
+      "notes": "Not bundled. Opens separately after technician supplies and verifies binary."
+    },
+    {
+      "id": "ext_procmon",
+      "name": "Sysinternals Process Monitor",
+      "kind": "external",
+      "publisher": "Microsoft Sysinternals",
+      "sourceUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/procmon",
+      "license": "Microsoft Sysinternals EULA",
+      "redistributionAllowed": false,
+      "verificationMethod": "Authenticode Microsoft signature & optional SHA-256 check",
+      "notes": "Not bundled. Opens separately; requires administrator privileges."
+    },
+    {
+      "id": "ext_rammap",
+      "name": "Sysinternals RAMMap",
+      "kind": "external",
+      "publisher": "Microsoft Sysinternals",
+      "sourceUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/rammap",
+      "license": "Microsoft Sysinternals EULA",
+      "redistributionAllowed": false,
+      "verificationMethod": "Authenticode Microsoft signature & optional SHA-256 check",
+      "notes": "Not bundled. Deep physical memory allocation inspection."
+    },
+    {
+      "id": "ext_tcpview",
+      "name": "Sysinternals TCPView",
+      "kind": "external",
+      "publisher": "Microsoft Sysinternals",
+      "sourceUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/tcpview",
+      "license": "Microsoft Sysinternals EULA",
+      "redistributionAllowed": false,
+      "verificationMethod": "Authenticode Microsoft signature & optional SHA-256 check",
+      "notes": "Not bundled. Live TCP/UDP endpoint viewer."
+    },
+    {
+      "id": "ext_autoruns",
+      "name": "Sysinternals Autoruns",
+      "kind": "external",
+      "publisher": "Microsoft Sysinternals",
+      "sourceUrl": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
+      "license": "Microsoft Sysinternals EULA",
+      "redistributionAllowed": false,
+      "verificationMethod": "Authenticode Microsoft signature & optional SHA-256 check",
+      "notes": "Not bundled. Comprehensive persistence inspection."
+    },
+    {
+      "id": "ext_windbg",
+      "name": "WinDbg",
+      "kind": "external",
+      "publisher": "Microsoft",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/",
+      "license": "Microsoft Windows SDK / Store License",
+      "redistributionAllowed": false,
+      "verificationMethod": "Microsoft Store / Authenticode signature",
+      "notes": "Not bundled. Deep kernel minidump debugging."
+    }
+  ]
+}

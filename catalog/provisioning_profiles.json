@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "general_lab",
+      "name": "General Lab Computer",
+      "profileVersion": "1.0.0",
+      "description": "Standard classroom PC with browsers, PDF, media, utilities, lab policy, and final diagnostics.",
+      "appPresetId": "general_lab",
+      "envTemplates": [],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "OS build, disk space, and privileges checked.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "naming", "name": "Computer Name & Region", "phase": "identity", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": true, "rebootRequired": true, "retryCount": 1, "verification": "Hostname matches convention and timezone applied.", "actionId": "prov_apply", "params": { "Operation": "RenameComputer" } },
+        { "id": "power", "name": "Balanced / Lab Power Plan", "phase": "config", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": true, "rebootRequired": false, "retryCount": 1, "verification": "Active power plan matches profile.", "actionId": "prov_apply", "params": { "Operation": "SetPowerPlan" } },
+        { "id": "drivers", "name": "Driver Inventory & Health Check", "phase": "drivers", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 1, "verification": "No missing display or network drivers.", "actionId": "diag_drivers", "params": {} },
+        { "id": "network", "name": "Network Configuration Check", "phase": "network", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 1, "verification": "Adapter and IP configuration recorded.", "actionId": "net_ipconfig", "params": {} },
+        { "id": "final_diag", "name": "Final Verification Diagnostics", "phase": "verify", "idempotent": true, "dependsOn": ["drivers", "network"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Windows and security checks completed.", "actionId": "diag_windows", "params": {} }
+      ]
+    },
+    {
+      "id": "ai_lab",
+      "name": "AI Lab Computer",
+      "profileVersion": "1.0.0",
+      "description": "AI & Data Science workstation with GPU/driver check, Python/ML baseline, lab policy, and final diagnostics.",
+      "appPresetId": "ai_lab_standard",
+      "envTemplates": ["ml_basic"],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "OS build, RAM, and disk space verified.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "naming", "name": "Computer Name & Region", "phase": "identity", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": true, "rebootRequired": true, "retryCount": 1, "verification": "Hostname matches convention.", "actionId": "prov_apply", "params": { "Operation": "RenameComputer" } },
+        { "id": "power", "name": "High Performance Power Plan", "phase": "config", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": true, "rebootRequired": false, "retryCount": 1, "verification": "Power plan configured for compute workloads.", "actionId": "prov_apply", "params": { "Operation": "SetPowerPlan", "PowerPlan": "HighPerformance" } },
+        { "id": "drivers", "name": "GPU & Driver Diagnostics", "phase": "drivers", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 1, "verification": "GPU driver vendor and health verified.", "actionId": "diag_drivers", "params": {} },
+        { "id": "network", "name": "Network Check", "phase": "network", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 1, "verification": "IP and DNS settings recorded.", "actionId": "net_ipconfig", "params": {} },
+        { "id": "final_diag", "name": "Final AI Lab Verification", "phase": "verify", "idempotent": true, "dependsOn": ["drivers", "network"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Lab preset baseline checked.", "actionId": "diag_lab", "params": { "PresetId": "ai_lab_standard" } }
+      ]
+    },
+    {
+      "id": "programming_lab",
+      "name": "Programming Lab Computer",
+      "profileVersion": "1.0.0",
+      "description": "Development workstation baseline with VS Code, Git, Python, runtimes, and diagnostics.",
+      "appPresetId": "ai_lab_standard",
+      "envTemplates": [],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Preflight passed.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "power", "name": "Lab Power Plan", "phase": "config", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": true, "rebootRequired": false, "retryCount": 1, "verification": "Power plan applied.", "actionId": "prov_apply", "params": { "Operation": "SetPowerPlan", "PowerPlan": "HighPerformance" } },
+        { "id": "network", "name": "Network Check", "phase": "network", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 1, "verification": "Network adapters checked.", "actionId": "net_ipconfig", "params": {} },
+        { "id": "final_diag", "name": "Final Diagnostics", "phase": "verify", "idempotent": true, "dependsOn": ["network"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Final check complete.", "actionId": "diag_windows", "params": {} }
+      ]
+    },
+    {
+      "id": "staff_pc",
+      "name": "Staff Computer",
+      "profileVersion": "1.0.0",
+      "description": "Faculty/staff office PC with office/PDF baseline, security check, and printer readiness.",
+      "appPresetId": "general_lab",
+      "envTemplates": [],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Preflight passed.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "security", "name": "Security Posture Check", "phase": "security", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Defender, firewall, and BitLocker checked.", "actionId": "diag_security", "params": {} },
+        { "id": "printers", "name": "Printer Readiness Check", "phase": "printers", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Printers inventoried.", "actionId": "hw_printers", "params": { "Operation": "Inventory", "Mode": "Preview" } },
+        { "id": "final_diag", "name": "Final OS Check", "phase": "verify", "idempotent": true, "dependsOn": ["security", "printers"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "OS verification complete.", "actionId": "diag_windows", "params": {} }
+      ]
+    },
+    {
+      "id": "it_technician",
+      "name": "IT Technician Workstation",
+      "profileVersion": "1.0.0",
+      "description": "Technician workstation with diagnostic utilities, network inventory, and security checks.",
+      "appPresetId": "tech_utilities",
+      "envTemplates": [],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Preflight passed.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "network", "name": "Network Inventory", "phase": "network", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Network interfaces inventoried.", "actionId": "net_ipconfig", "params": {} },
+        { "id": "security", "name": "Security Check", "phase": "security", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Security baseline verified.", "actionId": "diag_security", "params": {} },
+        { "id": "final_diag", "name": "Final Verification", "phase": "verify", "idempotent": true, "dependsOn": ["network", "security"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Technician lab check complete.", "actionId": "diag_lab", "params": { "PresetId": "tech_utilities" } }
+      ]
+    },
+    {
+      "id": "custom",
+      "name": "Custom Profile",
+      "profileVersion": "1.0.0",
+      "description": "Minimal extensible profile for custom workstation preparation workflows.",
+      "appPresetId": "",
+      "envTemplates": [],
+      "integrations": { "autopilotOptional": true, "osdCloudOptional": true },
+      "steps": [
+        { "id": "preflight", "name": "Hardware & OS Preflight", "phase": "preflight", "idempotent": true, "dependsOn": [], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Preflight passed.", "actionId": "prov_apply", "params": { "Operation": "Preflight" } },
+        { "id": "network", "name": "Network Check", "phase": "network", "idempotent": true, "dependsOn": ["preflight"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Network checked.", "actionId": "net_ipconfig", "params": {} },
+        { "id": "final_diag", "name": "Final Verification", "phase": "verify", "idempotent": true, "dependsOn": ["network"], "requiresAdmin": false, "rebootRequired": false, "retryCount": 0, "verification": "Final check passed.", "actionId": "diag_windows", "params": {} }
+      ]
+    }
+  ]
+}

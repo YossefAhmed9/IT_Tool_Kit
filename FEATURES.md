@@ -7,14 +7,14 @@ Complete inventory of every feature currently built in **IT Toolkit** (`dist/ITT
 ## 1. Overview & Packaging
 - **Single-file portable Windows executable:** `dist/ITToolkit.exe` — zero installation required, runs directly from a USB drive.
 - **Zero runtime npm dependencies:** Only `electron` (`^35.0.0`) and `electron-builder` (`^26.0.12`) as `devDependencies`.
-- **Un-elevated startup (`asInvoker`):** Launches as a standard user with a one-click **`[ ELEVATE ]`** UAC relaunch button (plus optional `autoElevateOnStart` setting and recovery tips if UAC rejects domain credentials).
+- **Un-elevated startup (`asInvoker`):** Launches as a standard user by default (`autoElevateOnStart: false`) with a one-click **`[ ELEVATE ]`** UAC relaunch button (plus opt-in `autoElevateOnStart` setting and recovery tips if UAC rejects domain credentials).
 - **Read-only USB fallback:** Automatically detects write-protected media and redirects logs, reports, and state files to `%TEMP%\ITToolkit\`.
 - **UI & navigation:** Retro-modern Electron 35 + vanilla HTML5/CSS3/ES2022+ interface with Dark Phosphor & Paper Light themes, font scaling (`0.9x` / `1.0x` / `1.15x`), optional scanline overlay, collapsible sidebar, live terminal drawer (`` ` `` shortcut), toast notifications, confirmation modals, locally bundled `Inter` & `JetBrains Mono` fonts, and `Ctrl+1`–`Ctrl+0` shortcuts.
-- **Manifest-driven action engine:** **50 actions** in `catalog/actions.json` (**11 cleanup**, **19 repair**, **12 diagnostic** [`diagnose`: 9, `security`: 1, `network`: 1, `lab`: 1], **4 internals**, **4 storage**).
+- **Manifest-driven action engine:** **60 actions** in `catalog/actions.json` (**11 cleanup**, **20 repair**, **12 diagnostic** [`diagnose`: 9, `security`: 1, `network`: 1, `lab`: 1], **9 network toolbox**, **4 internals**, **4 storage**).
 
 ---
 
-## 2. All 13 Screens & Capabilities
+## 2. All 14 Screens & Capabilities
 
 ### `[01]` Dashboard
 - Live hardware gauges (3-second polling): **CPU**, **RAM**, **Disk C:**, **GPU**, and **Battery** (on laptops).
@@ -90,14 +90,18 @@ Generates **A4 PDF** (offscreen Chromium `printToPDF`), styled **HTML** (`escape
 - **BitLocker** (`storage_bitlocker.ps1`) — Status, temporary suspend/resume protection, and recovery key export.
 - **Shadow Recovery** (`storage_vss.ps1`) — List, browse (traversal-guarded), and restore deleted files from Windows Volume Shadow Copy snapshots, or create a new `C:\` snapshot.
 
-### `[13]` Settings
-Persisted to `config/settings.json`: Appearance (Dark / Paper Light, font scale, scanlines, boot animation, collapsed sidebar), Behavior & Installer (confirm before action, `autoElevateOnStart`, Offline Mode, default install scope, timeout, log retention, lab standard preset, `driverSourcePath`), Report Defaults, and Integrity & Security status with deliberate regenerate override.
+### `[13]` Network Toolbox
+7 tabs powered by typed main-process actions (`src/main/engine/network-engine.js`) and 9 `net_*.ps1` scripts (works offline for local checks):
+- **Connectivity:** Ping (`net_ping.ps1` with `Count`/`TimeoutMs`) and Reachability (`net_reach.ps1` for gateway, DNS, internet, SMB 445, printer ports 9100/631/515).
+- **IP Config:** Offline adapter, MAC, IPv4/mask, IPv6, gateway, DHCP, DNS, and route table inventory (`net_ipconfig.ps1`).
+- **DNS:** Lookup (`net_dns.ps1` for `A`/`AAAA`/`CNAME`/`MX`/`TXT`, custom DNS server) and cache flush (`dns_flush`).
+- **Ports & Connections:** TCP port check (`net_port.ps1`) and listening/active TCP/UDP connections mapped to PID/process (`net_connections.ps1`).
+- **Routing:** Traceroute (`net_trace.ps1` with partial-result handling) and local IPv4 routing table.
+- **Wi-Fi:** Adapter, SSID, signal, radio, channel, rates, and saved profile names (`net_wifi_profiles.ps1` — never reads stored credentials).
+- **Profiles & Discovery:** Reusable diagnostic profiles with CRUD and JSON import/export, one-click redacted JSON/HTML bundle reporting (`Unknown` never treated as pass), and explicitly authorized private RFC1918/link-local `/24`–`/30` subnet discovery (`net_discover.ps1`).
 
----
-
-## 3. Standalone Network Scripts (Ready for Future UI)
-Six utility scripts under `scripts/` obey the `common.ps1` contract and are ready for a Network Toolbox UI:
-`net_dns.ps1`, `net_ping.ps1`, `net_port.ps1`, `net_reach.ps1`, `net_trace.ps1`, `net_wifi_profiles.ps1`.
+### `[14]` Settings
+Persisted to `config/settings.json`: Appearance (Dark / Paper Light, font scale, scanlines, boot animation, collapsed sidebar), Behavior & Installer (confirm before action, opt-in `autoElevateOnStart`, Offline Mode, default install scope, timeout, log retention, lab standard preset, `driverSourcePath`), Report Defaults, and Integrity & Security status with deliberate regenerate override.
 
 ---
 

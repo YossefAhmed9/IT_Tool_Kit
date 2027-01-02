@@ -92,7 +92,14 @@
           <button class="nav-item" data-screen="logs" title="Logs (Ctrl+0)"><span class="nav-idx">[10]</span><span class="nav-label">Logs</span></button>
           <button class="nav-item" data-screen="internals" title="Internals"><span class="nav-idx">[11]</span><span class="nav-label">Internals</span></button>
           <button class="nav-item" data-screen="storage" title="Storage"><span class="nav-idx">[12]</span><span class="nav-label">Storage</span></button>
-          <button class="nav-item" data-screen="settings" title="Settings"><span class="nav-idx">[13]</span><span class="nav-label">Settings</span></button>
+          <button class="nav-item" data-screen="network" title="Network Toolbox"><span class="nav-idx">[13]</span><span class="nav-label">Network</span></button>
+          <button class="nav-item" data-screen="troubleshoot" title="Guided Troubleshooting"><span class="nav-idx">[14]</span><span class="nav-label">Troubleshoot</span></button>
+          <button class="nav-item" data-screen="hardware" title="Drivers &amp; Printers"><span class="nav-idx">[15]</span><span class="nav-label">Hardware</span></button>
+          <button class="nav-item" data-screen="provisioning" title="Provisioning Wizard"><span class="nav-idx">[16]</span><span class="nav-label">Provision</span></button>
+          <button class="nav-item" data-screen="assets" title="Assets &amp; Health V2"><span class="nav-idx">[17]</span><span class="nav-label">Assets</span></button>
+          <button class="nav-item" data-screen="recovery" title="WinPE Recovery"><span class="nav-idx">[18]</span><span class="nav-label">Recovery</span></button>
+          <button class="nav-item" data-screen="fleet" title="Fleet (MeshCentral)"><span class="nav-idx">[19]</span><span class="nav-label">Fleet</span></button>
+          <button class="nav-item" data-screen="settings" title="Settings"><span class="nav-idx">[20]</span><span class="nav-label">Settings</span></button>
         </div>
         <button id="btn-sidebar-toggle" class="sidebar-toggle mono" title="Toggle sidebar" aria-label="Toggle sidebar">&lt;&lt; COLLAPSE</button>
       </nav>
@@ -215,6 +222,12 @@
             <button id="btn-save-preset" class="retro-btn">[ SAVE AS PRESET ]</button>
           </div>
 
+          <div class="tabs" style="margin-bottom:8px;">
+            <button class="retro-btn compact primary" data-pkg-tab="catalog">[ CATALOG ]</button>
+            <button class="retro-btn compact" data-pkg-tab="updates">[ UPDATE CENTER ]</button>
+            <button class="retro-btn compact" data-pkg-tab="baselines">[ BASELINES &amp; CACHE ]</button>
+          </div>
+          <div id="install-catalog-pane">
           <div class="install-layout">
             <div id="install-categories" class="retro-card pane-card">
               <div class="retro-card-header"><h3>CATEGORIES</h3></div>
@@ -247,6 +260,9 @@
               </div>
             </div>
           </div>
+          </div>
+          <div id="install-updates-pane" class="retro-card hidden" style="padding:12px;"></div>
+          <div id="install-baselines-pane" class="hidden"></div>
         </section>
 
         <!-- 3. APPS -->
@@ -585,6 +601,7 @@
             <button class="retro-btn" data-int-tab="autoruns">[ AUTORUNS ]</button>
             <button class="retro-btn" data-int-tab="services">[ SERVICES ]</button>
             <button class="retro-btn" data-int-tab="policies">[ POLICY UNLOCKER ]</button>
+            <button class="retro-btn" data-int-tab="integrations">[ INTEGRATIONS ]</button>
           </div>
           <div id="internals-tab-content" class="retro-card">
             <div class="retro-card-header">
@@ -624,7 +641,137 @@
           </div>
         </section>
 
-        <!-- 13. SETTINGS -->
+        <!-- 13. NETWORK TOOLBOX -->
+        <section id="screen-network" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>NETWORK TOOLBOX</h1>
+              <div class="screen-sub mono">CONNECTIVITY, IP CONFIG, DNS, PORTS, ROUTING, WI-FI &amp; PROFILES</div>
+            </div>
+            <div class="spacer"></div>
+            <span id="network-status-badge" class="badge warning hidden"></span>
+            <button id="btn-net-cancel" class="retro-btn danger hidden">[ CANCEL ]</button>
+            <button id="btn-net-bundle" class="retro-btn primary">[ RUN DIAGNOSTIC BUNDLE ]</button>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-net-tab="connectivity">[ CONNECTIVITY ]</button>
+            <button class="retro-btn" data-net-tab="ipconfig">[ IP CONFIG ]</button>
+            <button class="retro-btn" data-net-tab="dns">[ DNS ]</button>
+            <button class="retro-btn" data-net-tab="ports">[ PORTS &amp; CONNECTIONS ]</button>
+            <button class="retro-btn" data-net-tab="routing">[ ROUTING ]</button>
+            <button class="retro-btn" data-net-tab="wifi">[ WI-FI ]</button>
+            <button class="retro-btn" data-net-tab="profiles">[ PROFILES &amp; DISCOVERY ]</button>
+          </div>
+          <div id="network-tab-content" class="retro-card">
+            <div class="retro-card-header">
+              <h3 id="network-tab-title">CONNECTIVITY &amp; REACHABILITY</h3>
+              <div id="network-tab-actions" class="inline-actions"></div>
+            </div>
+            <div id="network-tab-body" class="retro-card-body">
+              <div class="empty-inline mono">Select a tab to run local network diagnostics.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 14. GUIDED TROUBLESHOOTING (M2) -->
+        <section id="screen-troubleshoot" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>GUIDED TROUBLESHOOTING</h1>
+              <div class="screen-sub mono">DETERMINISTIC WORKFLOWS, APPROVAL-GATED FIXES &amp; VERIFICATION</div>
+            </div>
+          </div>
+          <div class="two-col" style="grid-template-columns: 280px minmax(0, 1fr);">
+            <div class="retro-card">
+              <div class="retro-card-header"><h3>WORKFLOWS (11)</h3></div>
+              <div id="ts-workflow-list" class="retro-card-body pane-scroll"></div>
+            </div>
+            <div class="retro-card">
+              <div class="retro-card-header"><h3 id="ts-detail-title">WORKFLOW</h3></div>
+              <div id="ts-detail-body" class="retro-card-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 15. HARDWARE: DRIVERS & PRINTERS (M4) -->
+        <section id="screen-hardware" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>HARDWARE</h1>
+              <div class="screen-sub mono">DRIVER MANAGER &amp; PRINTER MANAGER</div>
+            </div>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-hw-tab="drivers">[ DRIVER MANAGER ]</button>
+            <button class="retro-btn" data-hw-tab="printers">[ PRINTER MANAGER ]</button>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3 id="hw-tab-title">DRIVER MANAGER</h3></div>
+            <div id="hw-tab-body" class="retro-card-body"></div>
+          </div>
+        </section>
+
+        <!-- 16. PROVISIONING WIZARD (M5) -->
+        <section id="screen-provisioning" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>PROVISIONING WIZARD</h1>
+              <div class="screen-sub mono">VERSIONED WORKSTATION PROFILES &amp; RESUMABLE SETUP</div>
+            </div>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>WORKSTATION PROFILES</h3></div>
+            <div id="prov-body" class="retro-card-body"></div>
+          </div>
+        </section>
+
+        <!-- 17. ASSETS & HEALTH SCORE V2 (M6) -->
+        <section id="screen-assets" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>ASSETS &amp; HISTORY</h1>
+              <div class="screen-sub mono">MACHINE INVENTORY, MAINTENANCE LOG &amp; HEALTH SCORE V2</div>
+            </div>
+          </div>
+          <div class="tabs">
+            <button class="retro-btn primary" data-ast-tab="inventory">[ INVENTORY &amp; HISTORY ]</button>
+            <button class="retro-btn" data-ast-tab="health">[ HEALTH SCORE V2 ]</button>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>ASSET WORKSPACE</h3></div>
+            <div id="assets-body" class="retro-card-body"></div>
+          </div>
+        </section>
+
+        <!-- 18. WINPE RECOVERY (M7) -->
+        <section id="screen-recovery" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>WINPE RECOVERY</h1>
+              <div class="screen-sub mono">BOOTABLE RECOVERY MEDIA &amp; OFFLINE DIAGNOSTICS</div>
+            </div>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>RECOVERY WORKSPACE</h3></div>
+            <div id="recovery-body" class="retro-card-body"></div>
+          </div>
+        </section>
+
+        <!-- 19. FLEET & MESHCENTRAL (M8) -->
+        <section id="screen-fleet" class="screen">
+          <div class="screen-header">
+            <div>
+              <h1>FLEET MANAGEMENT</h1>
+              <div class="screen-sub mono">OPTIONAL MESHCENTRAL INTEGRATION (SEPARATE FROM STANDALONE)</div>
+            </div>
+          </div>
+          <div class="retro-card">
+            <div class="retro-card-header"><h3>FLEET OVERVIEW</h3></div>
+            <div id="fleet-body" class="retro-card-body"></div>
+          </div>
+        </section>
+
+        <!-- 20. SETTINGS -->
         <section id="screen-settings" class="screen">
           <div class="screen-header">
             <div>
@@ -696,6 +843,15 @@
     </footer>
   </div>
 
+  <script src="network.js"></script>
+  <script src="troubleshoot.js"></script>
+  <script src="packages.js"></script>
+  <script src="hardware.js"></script>
+  <script src="provisioning.js"></script>
+  <script src="assets.js"></script>
+  <script src="recovery.js"></script>
+  <script src="fleet.js"></script>
+  <script src="integrations.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

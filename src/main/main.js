@@ -2,8 +2,24 @@ const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { ToolkitEngine } = require('./engine');
+const { ToolkitEngine, DEFAULT_SETTINGS } = require('./engine');
 const { parseCliArgs, runCli } = require('./cli');
+const {
+  isPlainObject,
+  createSecureIpcRegistrar,
+  assertSafeId,
+  validateOpenPath,
+  validateOpenFolder,
+  validateDiagRunOne,
+  validateAiTabCall,
+  validateAiDeleteEnv,
+  validateSettingsPartial,
+  validateActionRun,
+  validateReportFileNames,
+  validateWingetUninstallPayload,
+} = require('./ipc/security');
+
+const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 
 let mainWindow = null;
 let engine = null;
@@ -24,7 +40,7 @@ function createWindow() {
     },
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.loadFile(path.join(RENDERER_DIR, 'index.html'));
 }
 
 async function renderHtmlToPdf(htmlPath, pdfPath) {
@@ -38,18 +54,26 @@ async function renderHtmlToPdf(htmlPath, pdfPath) {
   }
 }
 
+function assertStringArray(val, label, maxItems = 200) {
+  if (!Array.isArray(val) || val.length > maxItems || val.some((x) => typeof x !== 'string')) {
+    throw new Error(`Invalid ${label}: expected string array`);
+  }
+}
+
 function registerIpc() {
-  ipcMain.handle('window:minimize', () => mainWindow?.minimize());
-  ipcMain.handle('window:maximize', () => {
+  const ipc = createSecureIpcRegistrar(ipcMain, () => mainWindow, RENDERER_DIR);
+
+  ipc.handle('window:minimize', () => mainWindow?.minimize());
+  ipc.handle('window:maximize', () => {
     if (!mainWindow) return;
     if (mainWindow.isMaximized()) mainWindow.unmaximize();
     else mainWindow.maximize();
   });
-  ipcMain.handle('window:close', () => mainWindow?.close());
+  ipc.handle('window:close', () => mainWindow?.close());
 
   const noAutoElevate = process.argv.includes('--no-auto-elevate') || process.env.ITTOOLKIT_NO_AUTO_ELEVATE === '1';
 
-  ipcMain.handle('system:info', () => ({
+  ipc.handle('system:info', () => ({
     version: app.getVersion(),
     toolkitRoot: engine.toolkitRoot,
     writableRoot: engine.writableRoot,
@@ -57,92 +81,151 @@ function registerIpc() {
     isPackaged: app.isPackaged,
     noAutoElevate,
   }));
-  ipcMain.handle('system:status', () => engine.runScript('sys_status.ps1'));
-  ipcMain.handle('system:identity', async () => {
+  ipc.handle('system:status', () => engine.runScript('sys_status.ps1'));
+  ipc.handle('system:identity', async () => {
     const res = await engine.runScript('sys_identity.ps1');
     if (res.status === 'ok') engine.lastIdentity = res.data || {};
     return res;
   });
-  ipcMain.handle('system:metrics', async () => {
+  ipc.handle('system:metrics', async () => {
     const res = await engine.runScript('sys_metrics.ps1', [], 120000, null, { silent: true });
     if (res.status === 'ok') engine.lastMetrics = res.data || {};
     return res;
   });
-  ipcMain.handle('system:elevate', async () => {
+  ipc.handle('system:elevate', async () => {
     const ok = await engine.elevate();
     if (ok) app.quit();
     return ok;
   });
-  ipcMain.handle('system:openPath', (_e, targetPath) => shell.openPath(targetPath));
-  ipcMain.handle('system:openExternal', (_e, rawUrl) => {
+  ipc.handle('system:openPath', (args) => {
+    validateOpenPath(args[0]);
+  }, (_e, targetPath) => {
+    const canonical = validateOpenPath(targetPath);
+    return shell.openPath(canonical);
+  });
+  ipc.handle('system:openExternal', (_e, rawUrl) => {
     const url = String(rawUrl || '').trim();
     if (!/^https?:\/\//i.test(url)) return false;
     return shell.openExternal(url).then(() => true).catch(() => false);
   });
-  ipcMain.handle('system:openFolder', (_e, kindOrPath) => {
-    const known = {
-      logs: path.join(engine.writableRoot, 'logs'),
-      reports: path.join(engine.writableRoot, 'reports'),
-      config: path.join(engine.writableRoot, 'config'),
-      root: engine.externalRoot,
-    };
-    const target = known[kindOrPath] || kindOrPath;
-    if (!target) return '';
+  ipc.handle('system:openFolder', (args) => {
+    validateOpenFolder(args[0], { writableRoot: engine.writableRoot, externalRoot: engine.externalRoot });
+  }, (_e, kindOrPath) => {
+    const target = validateOpenFolder(kindOrPath, { writableRoot: engine.writableRoot, externalRoot: engine.externalRoot });
     return shell.openPath(target);
   });
 
-  ipcMain.handle('catalog:load', () => engine.loadCatalog());
-  ipcMain.handle('catalog:saveUserPreset', (_e, name, apps) => engine.saveUserPreset(name, apps));
+  ipc.handle('catalog:load', () => engine.loadCatalog());
+  ipc.handle('catalog:saveUserPreset', (args) => {
+    if (typeof args[0] !== 'string' || !args[0].trim() || args[0].length > 100) {
+      throw new Error('Invalid preset name');
+    }
+    assertStringArray(args[1], 'preset apps', 200);
+  }, (_e, name, apps) => engine.saveUserPreset(name.trim(), apps));
 
-  ipcMain.handle('actions:list', () => engine.loadActions());
-  ipcMain.handle('actions:run', (_e, id, mode, params) => engine.runAction(id, mode, params));
-  ipcMain.handle('actions:getUndoIds', () => engine.getUndoIds());
+  ipc.handle('actions:list', () => engine.loadActions());
+  ipc.handle('actions:run', (args) => {
+    validateActionRun(args[0], args[1], args[2]);
+  }, (_e, id, mode, params) => engine.runAction(id, mode, params));
+  ipc.handle('actions:getUndoIds', () => engine.getUndoIds());
 
-  ipcMain.handle('integrity:status', () => engine.integrityStatus);
-  ipcMain.handle('integrity:regenerate', () => engine.regenerateIntegrity());
+  ipc.handle('integrity:status', () => engine.integrityStatus);
+  ipc.handle('integrity:regenerate', () => engine.regenerateIntegrity());
 
-  ipcMain.handle('installer:run', (_e, appIds, env) => engine.installApps(appIds, env));
-  ipcMain.handle('installer:cancel', () => engine.cancelInstall());
-  ipcMain.handle('installer:uninstall', (_e, args) => engine.runScript('uninstall_run.ps1', args));
-  ipcMain.handle('installer:getInstalledStatus', () => engine.detectInstalledCatalogApps());
-  ipcMain.handle('installer:savePending', (_e, appIds, autoStart) => engine.savePendingInstall(appIds, autoStart));
-  ipcMain.handle('installer:consumePending', () => engine.consumePendingInstall());
+  ipc.handle('installer:run', (args) => {
+    assertStringArray(args[0], 'appIds', 200);
+    if (args[1] !== undefined && !isPlainObject(args[1])) {
+      throw new Error('Invalid installer env payload');
+    }
+  }, (_e, appIds, env) => engine.installApps(appIds, env || {}));
+  ipc.handle('installer:cancel', () => engine.cancelInstall());
+  ipc.handle('installer:uninstall', (args) => {
+    validateWingetUninstallPayload(args[0]);
+  }, (_e, payload) => {
+    const psArgs = validateWingetUninstallPayload(payload);
+    return engine.runScript('uninstall_run.ps1', psArgs);
+  });
+  ipc.handle('installer:getInstalledStatus', () => engine.detectInstalledCatalogApps());
+  ipc.handle('installer:savePending', (args) => {
+    assertStringArray(args[0], 'pending appIds', 200);
+    if (args[1] !== undefined && typeof args[1] !== 'boolean') {
+      throw new Error('Invalid autoStart flag');
+    }
+  }, (_e, appIds, autoStart) => engine.savePendingInstall(appIds, autoStart));
+  ipc.handle('installer:consumePending', () => engine.consumePendingInstall());
 
-  ipcMain.handle('apps:scan', () => engine.scanInventory());
-  ipcMain.handle('apps:getLast', () => engine.lastInventory || []);
-  ipcMain.handle('apps:checkHealth', (_e, appObj, online) => engine.checkAppHealth(appObj, online));
-  ipcMain.handle('apps:fix', (_e, appObj, env) => engine.fixApp(appObj, env));
-  ipcMain.handle('apps:repair', (_e, appObj, env) => engine.repairApp(appObj, env));
-  ipcMain.handle('apps:uninstall', (_e, appObj) => engine.uninstallApp(appObj));
-  ipcMain.handle('apps:exportCsv', (_e, apps) => engine.exportInventoryCsv(apps));
+  ipc.handle('apps:scan', () => engine.scanInventory());
+  ipc.handle('apps:getLast', () => engine.lastInventory || []);
+  ipc.handle('apps:checkHealth', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid app object');
+    if (args[1] !== undefined && typeof args[1] !== 'boolean') throw new Error('Invalid online flag');
+  }, (_e, appObj, online) => engine.checkAppHealth(appObj, online));
+  ipc.handle('apps:fix', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid app object');
+    if (args[1] !== undefined && !isPlainObject(args[1])) throw new Error('Invalid env object');
+  }, (_e, appObj, env) => engine.fixApp(appObj, env || {}));
+  ipc.handle('apps:repair', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid app object');
+    if (args[1] !== undefined && !isPlainObject(args[1])) throw new Error('Invalid env object');
+  }, (_e, appObj, env) => engine.repairApp(appObj, env || {}));
+  ipc.handle('apps:uninstall', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid app object');
+  }, (_e, appObj) => engine.uninstallApp(appObj));
+  ipc.handle('apps:exportCsv', (args) => {
+    if (!Array.isArray(args[0])) throw new Error('Invalid apps array');
+  }, (_e, apps) => engine.exportInventoryCsv(apps));
 
-  ipcMain.handle('diagnose:runAll', () => engine.runDiagnosticsAll());
-  ipcMain.handle('diagnose:runOne', (_e, script, testId) => {
-    const args = testId ? ['-Test', testId] : [];
+  ipc.handle('diagnose:runAll', () => engine.runDiagnosticsAll());
+  ipc.handle('diagnose:runOne', (args) => {
+    validateDiagRunOne(args[0], args[1]);
+  }, (_e, script, testId) => {
+    const psArgs = testId ? ['-Test', testId] : [];
     if (script === 'diag_drivers.ps1') {
-      args.push('-DriversRoot', engine.externalRoot);
+      psArgs.push('-DriversRoot', engine.externalRoot);
       if (engine.settings.driverSourcePath) {
-        args.push('-DriverSource', engine.settings.driverSourcePath);
+        psArgs.push('-DriverSource', engine.settings.driverSourcePath);
       }
     }
-    return engine.runScript(script, args);
+    return engine.runScript(script, psArgs);
   });
-  ipcMain.handle('diagnose:getLast', () => engine.loadLastScan());
+  ipc.handle('diagnose:getLast', () => engine.loadLastScan());
 
-  ipcMain.handle('repair:run', (_e, actionId) => engine.runRepair(actionId));
+  ipc.handle('repair:run', (args) => {
+    assertSafeId(args[0], 'repair actionId');
+  }, (_e, actionId) => engine.runRepair(actionId));
 
-  ipcMain.handle('cleanup:checkAll', (_e, isAdmin) => engine.checkCleanupAll(isAdmin));
-  ipcMain.handle('cleanup:runTask', (_e, taskId, mode) => engine.runCleanupTask(taskId, mode));
-  ipcMain.handle('cleanup:runAll', (_e, mode) => engine.runCleanupAll(mode));
-  ipcMain.handle('cleanup:getLast', () => engine.loadLastCleanup());
+  ipc.handle('cleanup:checkAll', (args) => {
+    if (args[0] !== undefined && typeof args[0] !== 'boolean') throw new Error('Invalid isAdmin flag');
+  }, (_e, isAdmin) => engine.checkCleanupAll(Boolean(isAdmin)));
+  ipc.handle('cleanup:runTask', (args) => {
+    assertSafeId(args[0], 'cleanup taskId');
+    if (!['Check', 'Apply', 'Persist', 'Remove'].includes(args[1])) {
+      throw new Error(`Invalid cleanup mode: ${String(args[1])}`);
+    }
+  }, (_e, taskId, mode) => engine.runCleanupTask(taskId, mode));
+  ipc.handle('cleanup:runAll', (args) => {
+    if (!['Check', 'Apply', 'Persist', 'Remove'].includes(args[0])) {
+      throw new Error(`Invalid cleanup mode: ${String(args[0])}`);
+    }
+  }, (_e, mode) => engine.runCleanupAll(mode));
+  ipc.handle('cleanup:getLast', () => engine.loadLastCleanup());
 
-  ipcMain.handle('ai:runTab', (_e, script, args) => engine.runScript(script, args || [], 600000));
-  ipcMain.handle('ai:listEnvs', () => engine.runScript('ai_env_list.ps1'));
-  ipcMain.handle('ai:deleteEnv', (_e, template) => engine.runScript('ai_env_delete.ps1', ['-Template', template]));
+  ipc.handle('ai:runTab', (args) => {
+    validateAiTabCall(args[0], args[1]);
+  }, (_e, script, scriptArgs) => engine.runScript(script, Array.isArray(scriptArgs) ? scriptArgs : [], 600000));
+  ipc.handle('ai:listEnvs', () => engine.runScript('ai_env_list.ps1'));
+  ipc.handle('ai:deleteEnv', (args) => {
+    validateAiDeleteEnv(args[0]);
+  }, (_e, template) => engine.runScript('ai_env_delete.ps1', ['-Template', template]));
 
-  ipcMain.handle('internals:listProcesses', () => engine.runScript('sys_processes.ps1', [], 60000, null, { silent: true }));
-  ipcMain.handle('internals:inspectProcess', (_e, pid) => engine.runScript('sys_processes.ps1', ['-InspectPid', String(pid)], 30000, null, { silent: true }));
-  ipcMain.handle('internals:pickPath', async (_e, kind) => {
+  ipc.handle('internals:listProcesses', () => engine.runScript('sys_processes.ps1', [], 60000, null, { silent: true }));
+  ipc.handle('internals:inspectProcess', (args) => {
+    const pid = Number(args[0]);
+    if (!Number.isInteger(pid) || pid < 0 || pid > 4194304) {
+      throw new Error('Invalid PID');
+    }
+  }, (_e, pid) => engine.runScript('sys_processes.ps1', ['-InspectPid', String(Number(pid))], 30000, null, { silent: true }));
+  ipc.handle('internals:pickPath', async (_e, kind) => {
     const res = await dialog.showOpenDialog(mainWindow, {
       properties: [kind === 'folder' ? 'openDirectory' : 'openFile'],
     });
@@ -150,15 +233,31 @@ function registerIpc() {
     return res.filePaths[0];
   });
 
-  ipcMain.handle('storage:analyzeSpace', (_e, rootPath, opts = {}) => {
-    const args = ['-RootPath', String(rootPath || 'C:\\')];
-    if (opts.topFolders) args.push('-TopFolders', String(opts.topFolders));
-    if (opts.topFiles) args.push('-TopFiles', String(opts.topFiles));
-    if (opts.maxSeconds) args.push('-MaxSeconds', String(opts.maxSeconds));
-    return engine.runScript('storage_space_analyzer.ps1', args, 90000, null, { silent: true });
+  ipc.handle('storage:analyzeSpace', (args) => {
+    if (args[0] !== undefined && args[0] !== null && typeof args[0] !== 'string') {
+      throw new Error('Invalid rootPath');
+    }
+    if (args[1] !== undefined && args[1] !== null && !isPlainObject(args[1])) {
+      throw new Error('Invalid analyzeSpace options');
+    }
+  }, (_e, rootPath, opts = {}) => {
+    const psArgs = ['-RootPath', String(rootPath || 'C:\\')];
+    if (opts.topFolders) {
+      const n = Math.max(1, Math.min(200, Math.round(Number(opts.topFolders) || 25)));
+      psArgs.push('-TopFolders', String(n));
+    }
+    if (opts.topFiles) {
+      const n = Math.max(1, Math.min(500, Math.round(Number(opts.topFiles) || 50)));
+      psArgs.push('-TopFiles', String(n));
+    }
+    if (opts.maxSeconds) {
+      const n = Math.max(5, Math.min(300, Math.round(Number(opts.maxSeconds) || 25)));
+      psArgs.push('-MaxSeconds', String(n));
+    }
+    return engine.runScript('storage_space_analyzer.ps1', psArgs, 90000, null, { silent: true });
   });
-  ipcMain.handle('storage:getDisksSmart', () => engine.runScript('storage_disks_smart.ps1', [], 30000, null, { silent: true }));
-  ipcMain.handle('storage:openDiskMgmt', () => {
+  ipc.handle('storage:getDisksSmart', () => engine.runScript('storage_disks_smart.ps1', [], 30000, null, { silent: true }));
+  ipc.handle('storage:openDiskMgmt', () => {
     try {
       const child = spawn('mmc.exe', ['diskmgmt.msc'], { detached: true, stdio: 'ignore', windowsHide: false });
       child.unref();
@@ -168,17 +267,203 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('reports:list', () => engine.listReports());
-  ipcMain.handle('reports:generate', (_e, opts) => engine.generateReport({ ...opts, renderPdfFn: renderHtmlToPdf }));
-  ipcMain.handle('reports:mergeCsv', (_e, files) => engine.mergeReportsCsv(files));
+  // Network Toolbox (M1)
+  ipc.handle('network:run', (args) => {
+    assertSafeId(args[0], 'network actionId');
+    if (args[1] !== undefined && args[1] !== null && !isPlainObject(args[1])) {
+      throw new Error('Invalid network params');
+    }
+  }, (_e, actionId, params) => engine.network.runNetworkAction(actionId, params || {}));
+  ipc.handle('network:cancel', () => engine.network.cancelActiveTask());
+  ipc.handle('network:listProfiles', () => engine.network.listProfiles());
+  ipc.handle('network:saveProfile', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid network profile');
+  }, (_e, profile) => engine.network.saveProfile(profile));
+  ipc.handle('network:deleteProfile', (args) => {
+    assertSafeId(args[0], 'profileId');
+  }, (_e, id) => engine.network.deleteProfile(id));
+  ipc.handle('network:exportProfiles', () => engine.network.exportProfiles());
+  ipc.handle('network:importProfiles', (args) => {
+    if (typeof args[0] !== 'string' || args[0].length > 256000) {
+      throw new Error('Invalid profiles import payload');
+    }
+  }, (_e, rawJson) => engine.network.importProfiles(rawJson));
+  ipc.handle('network:runBundle', (args) => {
+    if (args[0] !== undefined && args[0] !== null && !isPlainObject(args[0])) {
+      throw new Error('Invalid bundle options');
+    }
+  }, (_e, opts) => engine.network.runDiagnosticBundle(opts || {}));
 
-  ipcMain.handle('settings:get', () => engine.settings);
-  ipcMain.handle('settings:update', (_e, partial) => engine.saveSettings(partial));
+  // M2 — Guided Troubleshooting
+  ipc.handle('troubleshoot:list', () => engine.troubleshoot.listWorkflows());
+  ipc.handle('troubleshoot:sessions', () => engine.troubleshoot.listSessions());
+  ipc.handle('troubleshoot:diagnose', (args) => {
+    assertSafeId(args[0], 'workflowId');
+    if (args[1] !== undefined && args[1] !== null && !isPlainObject(args[1])) throw new Error('Invalid params');
+  }, (_e, workflowId, params) => engine.troubleshoot.runDiagnosis(workflowId, params || {}));
+  ipc.handle('troubleshoot:previewAction', (args) => {
+    assertSafeId(args[0], 'sessionId');
+    assertSafeId(args[1], 'actionId');
+  }, (_e, sessionId, actionId, params) => engine.troubleshoot.previewAction(sessionId, actionId, isPlainObject(params) ? params : {}));
+  ipc.handle('troubleshoot:applyAction', (args) => {
+    assertSafeId(args[0], 'sessionId');
+    assertSafeId(args[1], 'actionId');
+    if (typeof args[3] !== 'boolean') throw new Error('Explicit boolean approved flag required');
+  }, (_e, sessionId, actionId, params, approved) => engine.troubleshoot.applyAction(sessionId, actionId, isPlainObject(params) ? params : {}, { approved }));
+  ipc.handle('troubleshoot:undoAction', (args) => {
+    assertSafeId(args[0], 'sessionId');
+    assertSafeId(args[1], 'actionId');
+  }, (_e, sessionId, actionId) => engine.troubleshoot.undoAction(sessionId, actionId));
+  ipc.handle('troubleshoot:verify', (args) => {
+    assertSafeId(args[0], 'sessionId');
+  }, (_e, sessionId) => engine.troubleshoot.verifySession(sessionId));
+  ipc.handle('troubleshoot:export', (args) => {
+    assertSafeId(args[0], 'sessionId');
+  }, (_e, sessionId) => engine.troubleshoot.exportSession(sessionId));
 
-  ipcMain.handle('logs:list', () => engine.logEntries);
-  ipcMain.handle('logs:audit', () => engine.readAuditJournal());
-  ipcMain.handle('logs:path', () => engine.logFilePath);
-  ipcMain.handle('logs:export', () => engine.exportSessionLog());
+  // M3 — Packages & Update Center
+  ipc.handle('packages:adapters', () => engine.packages.listAdapters());
+  ipc.handle('packages:policy', () => engine.packages.getPolicy());
+  ipc.handle('packages:setExclusion', (args) => {
+    assertSafeId(args[0], 'packageId', 128);
+    if (typeof args[1] !== 'boolean') throw new Error('Invalid excluded flag');
+  }, (_e, pkgId, excluded) => engine.packages.setExclusion(pkgId, excluded));
+  ipc.handle('packages:setPin', (args) => {
+    assertSafeId(args[0], 'packageId', 128);
+  }, (_e, pkgId, version) => engine.packages.setPin(pkgId, String(version || '')));
+  ipc.handle('packages:setSchedule', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid schedule');
+  }, (_e, sched) => engine.packages.setSchedule(sched));
+  ipc.handle('packages:checkUpdates', (_e, opts) => engine.packages.checkUpdates(isPlainObject(opts) ? opts : {}));
+  ipc.handle('packages:bulkUpdate', (args) => {
+    if (!Array.isArray(args[0])) throw new Error('Invalid updates array');
+  }, (_e, items, opts) => engine.packages.bulkUpdate(items, isPlainObject(opts) ? opts : {}));
+  ipc.handle('packages:baselines', () => engine.packages.getBaselines());
+  ipc.handle('packages:exportList', () => engine.packages.exportPackageList());
+  ipc.handle('packages:importList', (args) => {
+    if (typeof args[0] !== 'string' || args[0].length > 512000) throw new Error('Invalid import JSON');
+  }, (_e, rawJson) => engine.packages.importPackageList(rawJson));
+  ipc.handle('packages:cacheInfo', () => engine.packages.getCacheInfo());
+  ipc.handle('packages:clearCache', () => engine.packages.clearCache());
+
+  // M4 — Hardware (Drivers & Printers)
+  ipc.handle('hardware:drivers', (args) => {
+    assertSafeId(args[0], 'operation');
+    if (args[1] !== undefined && !['Preview', 'Apply'].includes(args[1])) throw new Error('Invalid mode');
+  }, (_e, op, mode, params) => engine.hardware.runDriverOp(op, mode || 'Preview', isPlainObject(params) ? params : {}));
+  ipc.handle('hardware:printers', (args) => {
+    assertSafeId(args[0], 'operation');
+    if (args[1] !== undefined && !['Preview', 'Apply'].includes(args[1])) throw new Error('Invalid mode');
+  }, (_e, op, mode, params) => engine.hardware.runPrinterOp(op, mode || 'Preview', isPlainObject(params) ? params : {}));
+  ipc.handle('hardware:compareBackup', (args) => {
+    if (!Array.isArray(args[0])) throw new Error('Invalid currentDrivers array');
+    if (typeof args[1] !== 'string' || !args[1]) throw new Error('Invalid backupJsonPath');
+  }, (_e, cur, bakPath) => engine.hardware.compareBackup(cur, bakPath));
+  ipc.handle('hardware:exportPrinterReport', (_e, inv, diag) => engine.hardware.exportPrinterReport(inv, diag));
+
+  // M5 — Provisioning Wizard
+  ipc.handle('provisioning:listProfiles', () => engine.provisioning.listProfiles());
+  ipc.handle('provisioning:saveCustomProfile', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid custom profile');
+  }, (_e, prof) => engine.provisioning.saveCustomProfile(prof));
+  ipc.handle('provisioning:preflight', (args) => {
+    assertSafeId(args[0], 'profileId');
+  }, (_e, profileId, cfg) => engine.provisioning.runPreflight(profileId, isPlainObject(cfg) ? cfg : {}));
+  ipc.handle('provisioning:plan', (args) => {
+    assertSafeId(args[0], 'profileId');
+  }, (_e, profileId, cfg) => engine.provisioning.buildPlan(profileId, isPlainObject(cfg) ? cfg : {}));
+  ipc.handle('provisioning:start', (args) => {
+    assertSafeId(args[0], 'profileId');
+  }, (_e, profileId, cfg) => engine.provisioning.startRun(profileId, isPlainObject(cfg) ? cfg : {}));
+  ipc.handle('provisioning:resume', (_e, runId) => engine.provisioning.resumeRun(runId || null));
+  ipc.handle('provisioning:cancel', () => engine.provisioning.cancelRun());
+  ipc.handle('provisioning:status', () => engine.provisioning.getActiveRun());
+
+  // M6 — Assets & Health Score V2
+  ipc.handle('assets:list', () => engine.assets.listAssets());
+  ipc.handle('assets:get', (args) => {
+    assertSafeId(args[0], 'machineId');
+  }, (_e, machineId) => engine.assets.getAsset(machineId));
+  ipc.handle('assets:captureLocal', (_e, meta) => engine.assets.captureLocalAsset(isPlainObject(meta) ? meta : {}));
+  ipc.handle('assets:saveMeta', (args) => {
+    assertSafeId(args[0], 'machineId');
+    if (!isPlainObject(args[1])) throw new Error('Invalid metadata');
+  }, (_e, machineId, meta) => engine.assets.saveAssetMeta(machineId, meta));
+  ipc.handle('assets:addMaintenance', (args) => {
+    assertSafeId(args[0], 'machineId');
+    if (!isPlainObject(args[1])) throw new Error('Invalid maintenance record');
+  }, (_e, machineId, rec) => engine.assets.addMaintenanceRecord(machineId, rec));
+  ipc.handle('assets:healthV2', (_e, weights) => engine.assets.getHealthV2(isPlainObject(weights) ? weights : null));
+  ipc.handle('assets:export', (_e, machineId) => engine.assets.exportAssets(machineId || null));
+
+  // M7 — Recovery (WinPE)
+  ipc.handle('recovery:checkPrereqs', () => engine.recovery.checkPrereqs());
+  ipc.handle('recovery:buildWorkspace', (args) => {
+    if (typeof args[0] !== 'string') throw new Error('Invalid workDir');
+  }, (_e, workDir, driverPackDir, mode) => engine.recovery.buildWorkspace(workDir, driverPackDir || '', mode || 'Preview'));
+  ipc.handle('recovery:createIso', (args) => {
+    if (typeof args[0] !== 'string' || typeof args[1] !== 'string') throw new Error('Invalid ISO paths');
+  }, (_e, workDir, outputIso, mode) => engine.recovery.createIso(workDir, outputIso, mode || 'Preview'));
+  ipc.handle('recovery:createUsb', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid USB options');
+  }, (_e, opts, mode) => engine.recovery.createUsb(opts, mode || 'Preview'));
+  ipc.handle('recovery:offlineInspect', (_e, opts) => engine.recovery.offlineInspect(isPlainObject(opts) ? opts : {}));
+
+  // M8 — Fleet & MeshCentral
+  ipc.handle('fleet:getConfig', () => engine.fleet.getConfig());
+  ipc.handle('fleet:saveConfig', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid fleet config');
+  }, (_e, partial) => engine.fleet.saveConfig(partial));
+  ipc.handle('fleet:setSecret', (args) => {
+    if (typeof args[0] !== 'string' || !args[0].trim()) throw new Error('Invalid secret');
+  }, (_e, secret) => engine.fleet.setSecret(secret));
+  ipc.handle('fleet:testConnection', () => engine.fleet.testConnection());
+  ipc.handle('fleet:syncInventory', () => engine.fleet.syncInventory());
+  ipc.handle('fleet:listDevices', () => engine.fleet.listDevices());
+  ipc.handle('fleet:runDiagnostic', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid diagnostic payload');
+  }, (_e, opts) => engine.fleet.runRemoteDiagnostic(opts));
+  ipc.handle('fleet:runDeployment', (args) => {
+    if (!isPlainObject(args[0])) throw new Error('Invalid deployment payload');
+  }, (_e, opts) => engine.fleet.runRemoteDeployment(opts));
+  ipc.handle('fleet:cancelJob', (args) => {
+    assertSafeId(args[0], 'jobId');
+  }, (_e, jobId) => engine.fleet.cancelJob(jobId));
+  ipc.handle('fleet:listJobs', () => engine.fleet.listJobs());
+  ipc.handle('fleet:dashboard', () => engine.fleet.getDashboard());
+
+  // M9 — Advanced Diagnostics & Integrations
+  ipc.handle('integrations:list', () => engine.integrations.listIntegrations());
+  ipc.handle('integrations:runBuiltin', (args) => {
+    assertSafeId(args[0], 'toolId');
+  }, (_e, toolId, params) => engine.integrations.runBuiltinTool(toolId, isPlainObject(params) ? params : {}));
+  ipc.handle('integrations:verifyExternal', (args) => {
+    assertSafeId(args[0], 'toolId');
+    if (typeof args[1] !== 'string') throw new Error('Invalid binary path');
+  }, (_e, toolId, filePath, expectedSha) => engine.integrations.verifyExternalBinary(toolId, filePath, expectedSha || ''));
+  ipc.handle('integrations:attachToAsset', (args) => {
+    assertSafeId(args[1], 'toolId');
+  }, (_e, machineId, toolId, result) => engine.integrations.attachOutputToAsset(machineId || null, toolId, result));
+
+  ipc.handle('reports:list', () => engine.listReports());
+  ipc.handle('reports:generate', (args) => {
+    if (args[0] !== undefined && args[0] !== null && !isPlainObject(args[0])) {
+      throw new Error('Invalid report options');
+    }
+  }, (_e, opts) => engine.generateReport({ ...(opts || {}), renderPdfFn: renderHtmlToPdf }));
+  ipc.handle('reports:mergeCsv', (args) => {
+    validateReportFileNames(args[0]);
+  }, (_e, files) => engine.mergeReportsCsv(files));
+
+  ipc.handle('settings:get', () => engine.settings);
+  ipc.handle('settings:update', (args) => {
+    validateSettingsPartial(args[0], DEFAULT_SETTINGS);
+  }, (_e, partial) => engine.saveSettings(partial));
+
+  ipc.handle('logs:list', () => engine.logEntries);
+  ipc.handle('logs:audit', () => engine.readAuditJournal());
+  ipc.handle('logs:path', () => engine.logFilePath);
+  ipc.handle('logs:export', () => engine.exportSessionLog());
 }
 
 app.whenReady().then(async () => {
@@ -203,6 +488,10 @@ app.whenReady().then(async () => {
 
   registerIpc();
   createWindow();
+});
+
+app.on('before-quit', () => {
+  if (engine) engine.cancelAllOperations();
 });
 
 app.on('window-all-closed', () => app.quit());

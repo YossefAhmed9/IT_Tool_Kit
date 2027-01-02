@@ -16,7 +16,7 @@ const AI_PROFILES = [
   { id: 'cv', name: 'Computer Vision', preset: 'ai_lab_standard', env: 'cv', desc: 'OpenCV, Pillow, albumentations, PyTorch & torchvision (CPU).' },
 ];
 
-const SCREEN_ORDER = ['dashboard', 'install', 'apps', 'diagnose', 'repair', 'disk_cleanup', 'cleanup', 'ai_lab', 'reports', 'logs', 'internals', 'storage', 'settings'];
+const SCREEN_ORDER = ['dashboard', 'install', 'apps', 'diagnose', 'repair', 'disk_cleanup', 'cleanup', 'ai_lab', 'reports', 'logs', 'internals', 'storage', 'network', 'troubleshoot', 'hardware', 'provisioning', 'assets', 'recovery', 'fleet', 'settings'];
 
 const state = {
   settings: null,
@@ -207,6 +207,13 @@ function switchScreen(name) {
   if (name === 'ai_lab') loadAiTab(state.activeAiTab);
   if (name === 'internals') loadInternalsTab(state.activeInternalsTab);
   if (name === 'storage') loadStorageTab(state.activeStorageTab);
+  if (name === 'network' && window.NetworkToolbox) window.NetworkToolbox.onActivate();
+  if (name === 'troubleshoot' && window.TroubleshootUI) window.TroubleshootUI.onActivate();
+  if (name === 'hardware' && window.HardwareUI) window.HardwareUI.onActivate();
+  if (name === 'provisioning' && window.ProvisioningUI) window.ProvisioningUI.onActivate();
+  if (name === 'assets' && window.AssetsUI) window.AssetsUI.onActivate();
+  if (name === 'recovery' && window.RecoveryUI) window.RecoveryUI.onActivate();
+  if (name === 'fleet' && window.FleetUI) window.FleetUI.onActivate();
   if (name === 'logs' && state.logView === 'audit') loadAuditLog();
 }
 
@@ -224,7 +231,7 @@ function applySettings(s) {
   $('set-bootAnimation').checked = !!s.bootAnimation;
   $('set-sidebarCollapsed').checked = !!s.sidebarCollapsed;
   $('set-confirmBeforeAction').checked = !!s.confirmBeforeAction;
-  $('set-autoElevateOnStart').checked = s.autoElevateOnStart !== false;
+  $('set-autoElevateOnStart').checked = s.autoElevateOnStart === true;
   $('set-offlineMode').checked = !!s.offlineMode;
   $('set-defaultInstallScope').value = s.defaultInstallScope;
   $('set-installTimeoutSec').value = s.installTimeoutSec;
@@ -1882,6 +1889,10 @@ async function loadInternalsTab(tab) {
     state.intPolicies = (res.data && Array.isArray(res.data.rules)) ? res.data.rules : [];
     state.intPolicySummary = res.summary || '';
     renderInternalsPolicies();
+  } else if (tab === 'integrations') {
+    actionsEl.innerHTML = '';
+    $('internals-tab-title').textContent = 'ADVANCED DIAGNOSTICS & INTEGRATIONS';
+    if (window.IntegrationsUI) window.IntegrationsUI.renderInto(body);
   }
 }
 
@@ -3731,6 +3742,25 @@ function bindEvents() {
     b.onclick = () => loadStorageTab(b.dataset.stgTab);
   });
 
+  // Network Toolbox
+  const sharedUiDeps = {
+    escapeHtml,
+    showToast,
+    setBusy,
+    confirmAction,
+    openFormModal,
+    isOffline: () => Boolean(!state.internetUp || (state.settings && state.settings.offlineMode)),
+  };
+  if (window.NetworkToolbox) window.NetworkToolbox.init(sharedUiDeps);
+  if (window.TroubleshootUI) window.TroubleshootUI.init(sharedUiDeps);
+  if (window.PackagesUI) window.PackagesUI.init(sharedUiDeps);
+  if (window.HardwareUI) window.HardwareUI.init(sharedUiDeps);
+  if (window.ProvisioningUI) window.ProvisioningUI.init(sharedUiDeps);
+  if (window.AssetsUI) window.AssetsUI.init(sharedUiDeps);
+  if (window.RecoveryUI) window.RecoveryUI.init(sharedUiDeps);
+  if (window.FleetUI) window.FleetUI.init(sharedUiDeps);
+  if (window.IntegrationsUI) window.IntegrationsUI.init(sharedUiDeps);
+
   // Reports
   $('btn-reports-open-dir').onclick = () => window.ittoolkit.system.openFolder('reports');
   $('btn-report-new').onclick = async () => {
@@ -3906,7 +3936,7 @@ async function init() {
   state.wingetAvailable = !!d.wingetAvailable;
   state.pendingReboot = !!d.pendingReboot;
   addBootLine(`CHECKING ELEVATION... ${state.isAdmin ? 'ADMIN' : 'USER'}`);
-  if (!state.isAdmin && settings.autoElevateOnStart !== false && !info.noAutoElevate) {
+  if (!state.isAdmin && settings.autoElevateOnStart === true && !info.noAutoElevate) {
     addBootLine('REQUESTING ADMINISTRATOR ELEVATION...');
     const elevated = await window.ittoolkit.system.elevate();
     if (elevated) return;

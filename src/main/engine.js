@@ -6,6 +6,15 @@ const os = require('os');
 const path = require('path');
 const { version: TOOLKIT_VERSION } = require('../../package.json');
 const { listTrackedFiles, writeIntegrityManifest } = require('../../tools/generate_integrity');
+const { normalizeActionMetadata, normalizeOperationResult } = require('../shared/schemas/action-result');
+const { redactSensitiveText, redactSensitiveArgs, redactSensitiveObject } = require('./services/redaction');
+const { TRUST_STATES, classifyInstallerTrust } = require('./services/installer-trust');
+const {
+  assertSafeRelativeScript,
+  validateSettingsPartial,
+  validateReportFileNames,
+  isPathInside,
+} = require('./ipc/security');
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
@@ -14,7 +23,7 @@ const DEFAULT_SETTINGS = {
   fontScale: 1.0,
   sidebarCollapsed: false,
   confirmBeforeAction: true,
-  autoElevateOnStart: true,
+  autoElevateOnStart: false,
   defaultInstallScope: 'auto',
   installTimeoutSec: 900,
   offlineMode: false,
@@ -49,6 +58,11 @@ const VALID_ACTION_CATEGORIES = new Set([
   'fleet',
   'internals',
   'storage',
+  'hardware',
+  'software',
+  'provisioning',
+  'recovery',
+  'troubleshoot',
 ]);
 
 const VALID_ACTION_RISKS = new Set(['safe', 'caution', 'destructive']);
@@ -76,6 +90,32 @@ const DIAG_SCRIPTS = [
   'diag_lab.ps1',
   'diag_domain.ps1',
 ];
+
+const CORE_ALLOWED_SCRIPTS = new Set([
+  'sys_status.ps1',
+  'sys_identity.ps1',
+  'sys_metrics.ps1',
+  'sys_processes.ps1',
+  'elevate_relaunch.ps1',
+  'restore_point.ps1',
+  'install_run.ps1',
+  'uninstall_run.ps1',
+  'inv_apps.ps1',
+  'inv_health.ps1',
+  'ai_gpu.ps1',
+  'ai_python.ps1',
+  'ai_env_list.ps1',
+  'ai_env_create.ps1',
+  'ai_env_test.ps1',
+  'ai_env_delete.ps1',
+  'ai_llm.ps1',
+  'ai_virt.ps1',
+  'storage_space_analyzer.ps1',
+  'storage_disks_smart.ps1',
+  'fix_run.ps1',
+  'fleet_cred.ps1',
+  ...DIAG_SCRIPTS,
+]);
 
 function computeHealthScore(tests = [], brokenAppsCount = 0) {
   let score = 100;
@@ -167,19 +207,8 @@ function normalizeMessages(val) {
   return [String(val)];
 }
 
-function normalizeScriptResult(parsed) {
-  if (!parsed || typeof parsed !== 'object') return parsed;
-  parsed.messages = normalizeMessages(parsed.messages);
-  if (parsed.changed !== undefined && !Array.isArray(parsed.changed)) {
-    parsed.changed = parsed.changed ? [parsed.changed] : [];
-  }
-  if (parsed.data && Array.isArray(parsed.data.tests)) {
-    parsed.data.tests = parsed.data.tests.map((t) => ({
-      ...t,
-      messages: normalizeMessages(t.messages),
-    }));
-  }
-  return parsed;
+function normalizeScriptResult(parsed, ctx = {}) {
+  return normalizeOperationResult(parsed, ctx);
 }
 
 function validateActionsManifest(raw, scriptsRoot) {
@@ -212,7 +241,13 @@ function validateActionsManifest(raw, scriptsRoot) {
       continue;
     }
     if (scriptsRoot) {
-      const fullScript = path.join(scriptsRoot, a.script);
+      let fullScript;
+      try {
+        fullScript = assertSafeRelativeScript(a.script, scriptsRoot);
+      } catch (e) {
+        errors.push(`Unsafe script "${a.script}" on ${a.id}: ${e.message}`);
+        continue;
+      }
       if (!fs.existsSync(fullScript)) {
         errors.push(`Script not found "${a.script}" on ${a.id}`);
         continue;
@@ -223,15 +258,7 @@ function validateActionsManifest(raw, scriptsRoot) {
       continue;
     }
     seen.add(a.id);
-    actions.push({
-      ...a,
-      supportsPreview: Boolean(a.supportsPreview),
-      supportsUndo: Boolean(a.supportsUndo),
-      needsAdmin: Boolean(a.needsAdmin),
-      requiresCredentials: Boolean(a.requiresCredentials),
-      params: Array.isArray(a.params) ? a.params : [],
-      tags: Array.isArray(a.tags) ? a.tags : [],
-    });
+    actions.push(normalizeActionMetadata(a));
   }
   return { schemaVersion: 1, actions, errors };
 }
@@ -389,12 +416,14 @@ class ToolkitEngine extends EventEmitter {
     this._purgeOldLogs(this.settings.logRetentionDays);
 
     this.activeInstallProcess = null;
+    this.activeProcesses = new Map();
     this.installCancelled = false;
     this.actionsTaken = [];
     this.lastIdentity = {};
     this.lastMetrics = {};
     this.lastInventory = this.loadLastInventory();
     this.integrityStatus = this.verifyIntegrity();
+    this._networkEngine = null;
 
     this.log('INFO', 'App', `Starting IT Toolkit v${TOOLKIT_VERSION}`);
     this.log('INFO', 'App', `Toolkit root: ${this.toolkitRoot}`);
@@ -456,7 +485,8 @@ class ToolkitEngine extends EventEmitter {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-    const entry = { timestamp: ts, level, source, message, line: `${ts} [${level}] [${source}] ${message}` };
+    const safeMsg = redactSensitiveText(message);
+    const entry = { timestamp: ts, level, source, message: safeMsg, line: `${ts} [${level}] [${source}] ${safeMsg}` };
     this.logEntries.push(entry);
     try { fs.appendFileSync(this.logFilePath, `${entry.line}\n`); } catch (_) {}
     this.emit('log', entry);
@@ -468,12 +498,13 @@ class ToolkitEngine extends EventEmitter {
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     const outPath = path.join(this.writableRoot, 'reports', `session_log_${stamp}.log`);
-    fs.writeFileSync(outPath, this.logEntries.map((e) => e.line).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(outPath, this.logEntries.map((e) => redactSensitiveText(e.line)).join('\n') + '\n', 'utf8');
     this.log('INFO', 'Logs', `Exported session log to ${outPath}`);
     return outPath;
   }
 
   appendAuditEntry({ actionId, mode = 'Apply', status = 'ok', summary = '', changed = [], bytesFreed = 0 }) {
+    const safeChanged = Array.isArray(changed) ? redactSensitiveObject(changed) : [];
     const entry = {
       timestamp: new Date().toISOString(),
       pcName: (process.env.COMPUTERNAME || os.hostname() || 'UNKNOWN'),
@@ -481,8 +512,8 @@ class ToolkitEngine extends EventEmitter {
       actionId,
       mode,
       status,
-      summary,
-      changedCount: Array.isArray(changed) ? changed.length : 0,
+      summary: redactSensitiveText(summary),
+      changedCount: safeChanged.length,
       bytesFreed: Number(bytesFreed || 0),
     };
     try {
@@ -748,7 +779,8 @@ class ToolkitEngine extends EventEmitter {
   }
 
   saveSettings(partial) {
-    this.settings = { ...this.settings, ...partial };
+    const safePartial = validateSettingsPartial(partial || {}, DEFAULT_SETTINGS);
+    this.settings = { ...this.settings, ...safePartial };
     try {
       fs.mkdirSync(path.dirname(this.settingsFile), { recursive: true });
       fs.writeFileSync(this.settingsFile, `${JSON.stringify(this.settings, null, 2)}\n`);
@@ -847,55 +879,55 @@ class ToolkitEngine extends EventEmitter {
     }
   }
 
-  async runAction(actionId, mode = 'Apply', params = {}) {
+  async runAction(actionId, mode = 'Apply', params = {}, options = {}) {
     const manifest = this.loadActions();
     const action = manifest.actions.find((a) => a.id === actionId);
     if (!action) {
-      return {
+      return normalizeOperationResult({
         id: actionId,
         status: 'error',
         summary: `Unknown action: ${actionId}`,
         data: { badArgs: true },
         messages: ['Action not found in catalog/actions.json'],
-      };
+      }, { mode });
     }
 
     if (!['Preview', 'Apply', 'Undo'].includes(mode)) {
-      return {
+      return normalizeOperationResult({
         id: actionId,
         status: 'error',
         summary: `Invalid mode: ${mode}`,
         data: { badArgs: true },
         messages: ['Expected Preview, Apply, or Undo'],
-      };
+      }, { mode });
     }
 
     if (mode === 'Preview' && !action.supportsPreview && action.risk !== 'safe') {
-      return {
+      return normalizeOperationResult({
         id: actionId,
         status: 'error',
         summary: `Action "${actionId}" does not support Preview mode`,
         data: { badArgs: true },
         messages: [],
-      };
+      }, { mode });
     }
     if (mode === 'Undo' && !action.supportsUndo) {
-      return {
+      return normalizeOperationResult({
         id: actionId,
         status: 'error',
         summary: `Action "${actionId}" does not support Undo mode`,
         data: { badArgs: true },
         messages: [],
-      };
+      }, { mode });
     }
 
     // Block mutating Apply/Undo when integrity check fails; keep Preview and safe diagnostics open
     if ((mode === 'Apply' || mode === 'Undo') && action.risk !== 'safe' && this.isApplyBlocked()) {
-      return this._integrityBlockedResult(actionId, mode);
+      return normalizeOperationResult(this._integrityBlockedResult(actionId, mode), { mode });
     }
 
     const args = [];
-    let timeoutMs = 120000;
+    let timeoutMs = Number.isInteger(action.timeoutMs) && action.timeoutMs > 0 ? action.timeoutMs : 120000;
     if (action.script === 'fix_run.ps1') {
       if (RESTORE_POINT_ACTIONS.has(action.id)) {
         const rp = await this.runScript('restore_point.ps1');
@@ -905,7 +937,7 @@ class ToolkitEngine extends EventEmitter {
         }
       }
       args.push('-Action', action.id);
-      timeoutMs = 600000;
+      timeoutMs = Math.max(timeoutMs, 600000);
     } else if (action.supportsPreview) {
       if (mode === 'Apply' && RESTORE_POINT_ACTIONS.has(action.id)) {
         const rp = await this.runScript('restore_point.ps1');
@@ -919,17 +951,17 @@ class ToolkitEngine extends EventEmitter {
         const store = this.loadUndoStore();
         const saved = store[action.id];
         if (!saved || !saved.undo) {
-          return {
+          return normalizeOperationResult({
             id: actionId,
             status: 'fail',
             summary: `No undo snapshot saved for "${actionId}"`,
             data: {},
             messages: [],
-          };
+          }, { mode });
         }
         args.push('-UndoJson', JSON.stringify(saved.undo));
       }
-      timeoutMs = 600000;
+      timeoutMs = Math.max(timeoutMs, 600000);
     } else if (action.script === 'diag_lab.ps1') {
       args.push('-PresetId', (params && params.PresetId) || this.settings.labStandardPreset || 'ai_lab_standard');
     }
@@ -969,44 +1001,53 @@ class ToolkitEngine extends EventEmitter {
     }
 
     const credentials = (params && params._credentials && typeof params._credentials === 'object') ? params._credentials : null;
-    let scriptOptions = {};
+    const scriptOptions = {};
+    if (options && options.runId) scriptOptions.runId = options.runId;
+    if (options && options.silent) scriptOptions.silent = Boolean(options.silent);
     if (mode === 'Apply' && credentials && credentials.username && credentials.password) {
       args.push('-ReadCredentialsFromStdin');
-      scriptOptions = {
-        stdin: JSON.stringify({
-          username: String(credentials.username),
-          password: String(credentials.password),
-        }) + '\n',
-      };
+      scriptOptions.stdin = JSON.stringify({
+        username: String(credentials.username),
+        password: String(credentials.password),
+      }) + '\n';
     }
 
-    const res = await this.runScript(action.script, args, timeoutMs, null, scriptOptions);
+    const rawRes = await this.runScript(action.script, args, timeoutMs, null, scriptOptions);
     if (action.id === 'repair_domain_trust') {
       if (mode === 'Preview') {
         const saved = this.loadLastDomainState();
-        if (saved && saved.domain && res.data && typeof res.data === 'object') {
-          res.data.savedDomain = saved.domain;
+        if (saved && saved.domain && rawRes.data && typeof rawRes.data === 'object') {
+          rawRes.data.savedDomain = saved.domain;
         }
       } else if (mode === 'Apply') {
-        if (res.data && res.data.unjoinedFrom) {
+        if (rawRes.data && rawRes.data.unjoinedFrom) {
           this._saveLastDomainState({
-            domain: res.data.unjoinedFrom,
+            domain: rawRes.data.unjoinedFrom,
             pcName: process.env.COMPUTERNAME || os.hostname(),
             savedAt: new Date().toISOString(),
           });
-        } else if (res.status === 'ok' && res.data && res.data.joinedDomain) {
+        } else if (rawRes.status === 'ok' && rawRes.data && rawRes.data.joinedDomain) {
           this._saveLastDomainState(null);
         }
       }
     }
-    if (mode === 'Apply' && (res.status === 'ok' || res.status === 'warn')) {
+    let rollbackRef = null;
+    if (mode === 'Apply' && (rawRes.status === 'ok' || rawRes.status === 'warn')) {
       if (action.category === 'repair') this.actionsTaken.push(`Repair: ${action.id}`);
-      if (res.undo !== undefined && res.undo !== null) {
-        this._saveUndoEntry(action.id, res.undo);
+      if (rawRes.undo !== undefined && rawRes.undo !== null) {
+        this._saveUndoEntry(action.id, rawRes.undo);
+        rollbackRef = action.id;
       }
-    } else if (mode === 'Undo' && res.status === 'ok') {
+    } else if (mode === 'Undo' && rawRes.status === 'ok') {
       this._saveUndoEntry(action.id, null);
     }
+
+    const res = normalizeOperationResult(rawRes, {
+      mode,
+      verified: Boolean(rawRes.verification?.verified),
+      rollbackRef,
+      outputRef: options && options.outputRef ? options.outputRef : null,
+    });
 
     this.appendAuditEntry({
       actionId: action.id,
@@ -1063,7 +1104,8 @@ class ToolkitEngine extends EventEmitter {
           manualSteps: null,
           detect: { registryDisplayName: null, exePaths: [], wingetId: null },
           uninstall: { method: 'registry', command: null },
-          verified: true,
+          verified: false,
+          trustState: TRUST_STATES.UNKNOWN,
           isLocalDiscovered: true,
         };
         apps.unshift(entry);
@@ -1124,20 +1166,197 @@ class ToolkitEngine extends EventEmitter {
     return path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   }
 
+  _getAllowedScripts() {
+    const allowed = new Set(CORE_ALLOWED_SCRIPTS);
+    try {
+      const actionsPath = path.join(this.toolkitRoot, 'catalog', 'actions.json');
+      if (fs.existsSync(actionsPath)) {
+        const raw = JSON.parse(fs.readFileSync(actionsPath, 'utf8'));
+        for (const a of (raw && Array.isArray(raw.actions) ? raw.actions : [])) {
+          if (a && typeof a.script === 'string' && a.script.trim()) {
+            allowed.add(a.script.replace(/\\/g, '/').trim());
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const tasksPath = path.join(this.toolkitRoot, 'catalog', 'cleanup_tasks.json');
+      if (fs.existsSync(tasksPath)) {
+        const tasks = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+        for (const t of (Array.isArray(tasks) ? tasks : [])) {
+          if (t && typeof t.script === 'string' && t.script.trim()) {
+            const norm = t.script.replace(/\\/g, '/').trim();
+            allowed.add(norm.startsWith('scripts/') ? norm.slice('scripts/'.length) : norm);
+          }
+        }
+      }
+    } catch (_) {}
+    return allowed;
+  }
+
+  killProcessTree(child) {
+    if (!child || !child.pid) return;
+    try {
+      if (process.platform === 'win32') {
+        spawn('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true });
+      } else {
+        try { child.kill('SIGTERM'); } catch (_) {}
+        setTimeout(() => {
+          try { child.kill('SIGKILL'); } catch (_) {}
+        }, 1500).unref?.();
+      }
+    } catch (_) {}
+  }
+
+  cancelOperation(runId) {
+    const entry = this.activeProcesses.get(runId);
+    if (!entry) return false;
+    entry.cancelled = true;
+    this.killProcessTree(entry.child);
+    this.log('WARN', 'ScriptRunner', `Cancelled active operation: ${runId}`);
+    return true;
+  }
+
+  cancelAllOperations() {
+    let count = 0;
+    for (const [runId, entry] of this.activeProcesses.entries()) {
+      entry.cancelled = true;
+      this.killProcessTree(entry.child);
+      count++;
+    }
+    this.installCancelled = true;
+    if (this.activeInstallProcess) {
+      this.killProcessTree(this.activeInstallProcess);
+      this.activeInstallProcess = null;
+    }
+    return count;
+  }
+
+  get network() {
+    if (!this._networkEngine) {
+      const { NetworkEngine } = require('./engine/network-engine');
+      this._networkEngine = new NetworkEngine(this);
+    }
+    return this._networkEngine;
+  }
+
+  get troubleshoot() {
+    if (!this._troubleshootEngine) {
+      const { TroubleshootEngine } = require('./engine/troubleshoot-engine');
+      this._troubleshootEngine = new TroubleshootEngine(this);
+    }
+    return this._troubleshootEngine;
+  }
+
+  get packages() {
+    if (!this._packageEngine) {
+      const { PackageEngine } = require('./engine/package-engine');
+      this._packageEngine = new PackageEngine(this);
+    }
+    return this._packageEngine;
+  }
+
+  get hardware() {
+    if (!this._hardwareEngine) {
+      const { HardwareEngine } = require('./engine/hardware-engine');
+      this._hardwareEngine = new HardwareEngine(this);
+    }
+    return this._hardwareEngine;
+  }
+
+  get provisioning() {
+    if (!this._provisioningEngine) {
+      const { ProvisioningEngine } = require('./engine/provisioning-engine');
+      this._provisioningEngine = new ProvisioningEngine(this);
+    }
+    return this._provisioningEngine;
+  }
+
+  get assets() {
+    if (!this._assetEngine) {
+      const { AssetEngine } = require('./engine/asset-engine');
+      this._assetEngine = new AssetEngine(this);
+    }
+    return this._assetEngine;
+  }
+
+  get recovery() {
+    if (!this._recoveryEngine) {
+      const { RecoveryEngine } = require('./engine/recovery-engine');
+      this._recoveryEngine = new RecoveryEngine(this);
+    }
+    return this._recoveryEngine;
+  }
+
+  get fleet() {
+    if (!this._fleetEngine) {
+      const { FleetEngine } = require('./engine/fleet-engine');
+      this._fleetEngine = new FleetEngine(this);
+    }
+    return this._fleetEngine;
+  }
+
+  get integrations() {
+    if (!this._integrationsEngine) {
+      const { IntegrationsEngine } = require('./engine/integrations-engine');
+      this._integrationsEngine = new IntegrationsEngine(this);
+    }
+    return this._integrationsEngine;
+  }
+
   runScript(relativeScriptPath, args = [], timeoutMs = 120000, onChild = null, options = {}) {
     const silent = Boolean(options && options.silent);
+    const runId = (options && options.runId) ? String(options.runId) : null;
     return new Promise((resolve) => {
-      const fullPath = path.join(this.toolkitRoot, 'scripts', relativeScriptPath);
-      const id = path.basename(relativeScriptPath, '.ps1');
+      const scriptsRoot = path.join(this.toolkitRoot, 'scripts');
+      const normalizedRel = String(relativeScriptPath || '').replace(/\\/g, '/').trim();
+      const id = path.basename(normalizedRel, '.ps1') || 'unknown';
       const start = Date.now();
 
+      let fullPath;
+      try {
+        fullPath = assertSafeRelativeScript(normalizedRel, scriptsRoot);
+      } catch (e) {
+        this.log('ERROR', 'ScriptRunner', `Rejected unsafe script path "${normalizedRel}": ${e.message}`);
+        return resolve(normalizeScriptResult({
+          id,
+          status: 'error',
+          summary: `Blocked unsafe script path: ${normalizedRel}`,
+          data: { badArgs: true },
+          messages: [e.message],
+          durationMs: 0,
+        }));
+      }
+
+      if (!this._getAllowedScripts().has(normalizedRel)) {
+        this.log('ERROR', 'ScriptRunner', `Rejected unlisted script: ${normalizedRel}`);
+        return resolve(normalizeScriptResult({
+          id,
+          status: 'error',
+          summary: `Script not in allowlist: ${normalizedRel}`,
+          data: { badArgs: true },
+          messages: ['Script must be registered in catalog/actions.json or core allowlist.'],
+          durationMs: 0,
+        }));
+      }
+
       if (!fs.existsSync(fullPath)) {
-        this.log('ERROR', 'ScriptRunner', `Missing script: ${relativeScriptPath}`);
-        return resolve({ id, status: 'error', summary: `Script not found: ${relativeScriptPath}`, data: {}, messages: [`Missing file: ${fullPath}`], durationMs: 0 });
+        this.log('ERROR', 'ScriptRunner', `Missing script: ${normalizedRel}`);
+        return resolve(normalizeScriptResult({
+          id,
+          status: 'error',
+          summary: `Script not found: ${normalizedRel}`,
+          data: {},
+          messages: [`Missing file: ${fullPath}`],
+          durationMs: 0,
+        }));
       }
 
       const psArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fullPath, ...args];
       const child = spawn(this.powerShellPath, psArgs, { windowsHide: true });
+      const procEntry = { child, cancelled: false, script: normalizedRel };
+      const trackingKey = runId || `auto:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+      this.activeProcesses.set(trackingKey, procEntry);
       if (onChild) onChild(child);
       if (options && typeof options.stdin === 'string' && child.stdin) {
         child.stdin.on('error', () => {});
@@ -1152,7 +1371,7 @@ class ToolkitEngine extends EventEmitter {
 
       const timer = setTimeout(() => {
         timedOut = true;
-        spawn('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true });
+        this.killProcessTree(child);
       }, timeoutMs);
 
       child.stdout.on('data', (chunk) => {
@@ -1164,7 +1383,7 @@ class ToolkitEngine extends EventEmitter {
             const payload = line.slice('PROGRESS:'.length);
             const sep = payload.indexOf('|');
             if (sep > 0) {
-              this.emit('progress', { id, percent: Number.parseInt(payload.slice(0, sep), 10) || 0, text: payload.slice(sep + 1) });
+              this.emit('progress', { id, percent: Number.parseInt(payload.slice(0, sep), 10) || 0, text: redactSensitiveText(payload.slice(sep + 1)) });
             }
           } else if (line.startsWith('RESULT:')) {
             resultLine = line.slice('RESULT:'.length);
@@ -1177,29 +1396,77 @@ class ToolkitEngine extends EventEmitter {
         if (text) stderrLines.push(...text.split(/\r?\n/));
       });
 
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        this.activeProcesses.delete(trackingKey);
+        const durationMs = Date.now() - start;
+        this.log('ERROR', 'ScriptRunner', `${normalizedRel} spawn error: ${err.message}`);
+        return resolve(normalizeScriptResult({
+          id,
+          status: 'error',
+          summary: 'Failed to launch PowerShell script',
+          data: {},
+          messages: [redactSensitiveText(err.message)],
+          durationMs,
+        }));
+      });
+
       child.on('close', () => {
         clearTimeout(timer);
+        this.activeProcesses.delete(trackingKey);
         if (stdoutBuf.startsWith('RESULT:')) resultLine = stdoutBuf.slice('RESULT:'.length);
         const durationMs = Date.now() - start;
 
+        if (procEntry.cancelled) {
+          this.log('WARN', 'ScriptRunner', `${normalizedRel} CANCELLED (${durationMs}ms)`);
+          return resolve(normalizeScriptResult({
+            id,
+            status: 'cancelled',
+            summary: 'Operation cancelled by user',
+            data: { cancelled: true },
+            messages: ['CANCELLED'],
+            durationMs,
+          }));
+        }
         if (timedOut) {
-          this.log('ERROR', 'ScriptRunner', `${relativeScriptPath} TIMEOUT (${durationMs}ms)`);
-          return resolve({ id, status: 'error', summary: 'Script timed out', data: {}, messages: ['TIMEOUT', ...stderrLines], durationMs });
+          this.log('ERROR', 'ScriptRunner', `${normalizedRel} TIMEOUT (${durationMs}ms)`);
+          return resolve(normalizeScriptResult({
+            id,
+            status: 'error',
+            summary: 'Script timed out',
+            data: { timedOut: true },
+            messages: ['TIMEOUT', ...stderrLines.map((l) => redactSensitiveText(l))],
+            durationMs,
+          }));
         }
         if (!resultLine) {
-          this.log('ERROR', 'ScriptRunner', `${relativeScriptPath} returned no RESULT (${durationMs}ms)`);
-          return resolve({ id, status: 'error', summary: 'Script returned no RESULT line', data: {}, messages: stderrLines.length ? stderrLines : ['No output from script'], durationMs });
+          this.log('ERROR', 'ScriptRunner', `${normalizedRel} returned no RESULT (${durationMs}ms)`);
+          return resolve(normalizeScriptResult({
+            id,
+            status: 'error',
+            summary: 'Script returned no RESULT line',
+            data: {},
+            messages: stderrLines.length ? stderrLines.map((l) => redactSensitiveText(l)) : ['No output from script'],
+            durationMs,
+          }));
         }
         try {
           const parsed = normalizeScriptResult(JSON.parse(resultLine));
           parsed.durationMs = durationMs;
           if (!silent || parsed.status === 'error' || parsed.status === 'fail') {
-            this.log(parsed.status === 'error' ? 'ERROR' : 'INFO', 'ScriptRunner', `${relativeScriptPath} ${args.join(' ')} -> ${parsed.status} (${durationMs}ms)`);
+            this.log(parsed.status === 'error' ? 'ERROR' : 'INFO', 'ScriptRunner', `${normalizedRel} ${redactSensitiveArgs(args).join(' ')} -> ${parsed.status} (${durationMs}ms)`);
           }
           return resolve(parsed);
         } catch (e) {
-          this.log('ERROR', 'ScriptRunner', `${relativeScriptPath} invalid RESULT JSON: ${e.message}`);
-          return resolve({ id, status: 'error', summary: 'Invalid RESULT JSON', data: {}, messages: [e.message, resultLine, ...stderrLines], durationMs });
+          this.log('ERROR', 'ScriptRunner', `${normalizedRel} invalid RESULT JSON: ${e.message}`);
+          return resolve(normalizeScriptResult({
+            id,
+            status: 'error',
+            summary: 'Invalid RESULT JSON',
+            data: {},
+            messages: [redactSensitiveText(e.message), redactSensitiveText(resultLine), ...stderrLines.map((l) => redactSensitiveText(l))],
+            durationMs,
+          }));
         }
       });
     });
@@ -1346,6 +1613,7 @@ class ToolkitEngine extends EventEmitter {
       let installed = false;
       let cancelledByInstaller = false;
       let lastMsg = 'No available install method';
+      let lastTrustState = classifyInstallerTrust({ isLocalDiscovered: Boolean(app.isLocalDiscovered) });
 
       for (const inst of app.installers || []) {
         const effScope = this._resolveEffectiveScope(inst.scope, isAdmin);
@@ -1365,6 +1633,7 @@ class ToolkitEngine extends EventEmitter {
         const args = ['-Method', inst.method, '-Scope', effScope, '-AppId', app.id];
         if (inst.method === 'winget') {
           args.push('-WingetId', inst.wingetId);
+          lastTrustState = TRUST_STATES.UNKNOWN;
         } else if (inst.method === 'offline' || inst.method === 'portable') {
           const fullFile = path.isAbsolute(inst.file || '')
             ? inst.file
@@ -1373,10 +1642,23 @@ class ToolkitEngine extends EventEmitter {
             lastMsg = 'FILE MISSING';
             continue;
           }
-          if (inst.sha256 && this.sha256File(fullFile) !== inst.sha256.toLowerCase()) {
-            lastMsg = 'HASH MISMATCH';
-            this.log('ERROR', 'Installer', `${app.id}: HASH MISMATCH for ${fullFile}`);
-            continue;
+          if (inst.sha256) {
+            const matched = this.sha256File(fullFile) === inst.sha256.toLowerCase();
+            lastTrustState = classifyInstallerTrust({
+              hasManifestSha256: true,
+              sha256Matched: matched,
+              isLocalDiscovered: Boolean(inst.isLocalDiscovered),
+            });
+            if (!matched) {
+              lastMsg = 'HASH MISMATCH';
+              this.log('ERROR', 'Installer', `${app.id}: HASH MISMATCH for ${fullFile}`);
+              continue;
+            }
+          } else {
+            lastTrustState = classifyInstallerTrust({
+              hasManifestSha256: false,
+              isLocalDiscovered: Boolean(inst.isLocalDiscovered),
+            });
           }
           args.push('-File', fullFile);
           if (inst.args) args.push('-Args', inst.args);
@@ -1386,11 +1668,20 @@ class ToolkitEngine extends EventEmitter {
           try {
             this.emit('install:update', { appId: app.id, percent: 25, status: 'running', text: `Downloading ${app.name}...` });
             const downloadedFile = await this._downloadUrlInstaller(inst.url, app.id);
-            if (inst.sha256 && this.sha256File(downloadedFile) !== inst.sha256.toLowerCase()) {
-              lastMsg = 'HASH MISMATCH';
-              this.log('ERROR', 'Installer', `${app.id}: HASH MISMATCH for ${downloadedFile}`);
-              try { fs.unlinkSync(downloadedFile); } catch (_) {}
-              continue;
+            if (inst.sha256) {
+              const matched = this.sha256File(downloadedFile) === inst.sha256.toLowerCase();
+              lastTrustState = classifyInstallerTrust({
+                hasManifestSha256: true,
+                sha256Matched: matched,
+              });
+              if (!matched) {
+                lastMsg = 'HASH MISMATCH';
+                this.log('ERROR', 'Installer', `${app.id}: HASH MISMATCH for ${downloadedFile}`);
+                try { fs.unlinkSync(downloadedFile); } catch (_) {}
+                continue;
+              }
+            } else {
+              lastTrustState = classifyInstallerTrust({ hasManifestSha256: false });
             }
             args.push('-File', downloadedFile);
             if (inst.args) args.push('-Args', inst.args);
@@ -1403,7 +1694,7 @@ class ToolkitEngine extends EventEmitter {
           }
         }
 
-        this.log('INFO', 'Installer', `Installing ${app.id} via ${inst.method} (scope=${effScope})`);
+        this.log('INFO', 'Installer', `Installing ${app.id} via ${inst.method} (scope=${effScope}, trust=${lastTrustState})`);
         const res = await this.runScript('install_run.ps1', args, timeoutMs, (child) => {
           this.activeInstallProcess = child;
         });
@@ -1425,7 +1716,7 @@ class ToolkitEngine extends EventEmitter {
 
       if (this.installCancelled || cancelledByInstaller) {
         summary.cancelled++;
-        summary.items.push({ id: app.id, name: app.name, status: 'cancelled', message: lastMsg || 'Cancelled' });
+        summary.items.push({ id: app.id, name: app.name, status: 'cancelled', message: lastMsg || 'Cancelled', trustState: lastTrustState });
         this.emit('install:update', { appId: app.id, percent: 0, status: 'cancelled', text: lastMsg || 'Cancelled' });
       } else if (installed) {
         const hasDetectRules = Boolean(
@@ -1439,18 +1730,18 @@ class ToolkitEngine extends EventEmitter {
           mode: 'Apply',
           status: detected ? 'ok' : 'warn',
           summary: detected ? lastMsg : 'INSTALLED BUT NOT DETECTED',
-          changed: [{ type: 'app', target: app.id, before: 'not installed', after: 'installed' }],
+          changed: [{ type: 'app', target: app.id, before: 'not installed', after: 'installed', trustState: lastTrustState }],
           bytesFreed: 0,
         });
         if (detected) {
           summary.done++;
-          summary.items.push({ id: app.id, name: app.name, status: 'done', message: lastMsg });
+          summary.items.push({ id: app.id, name: app.name, status: 'done', message: lastMsg, trustState: lastTrustState });
           this.emit('install:update', { appId: app.id, percent: 100, status: 'done', text: lastMsg });
         } else {
           summary.done++;
           summary.warnings++;
           const warnMsg = 'INSTALLED BUT NOT DETECTED';
-          summary.items.push({ id: app.id, name: app.name, status: 'warn', message: warnMsg });
+          summary.items.push({ id: app.id, name: app.name, status: 'warn', message: warnMsg, trustState: lastTrustState });
           this.emit('install:update', { appId: app.id, percent: 100, status: 'warn', text: warnMsg });
         }
       } else {
@@ -1463,7 +1754,7 @@ class ToolkitEngine extends EventEmitter {
           changed: [],
           bytesFreed: 0,
         });
-        summary.items.push({ id: app.id, name: app.name, status: 'failed', message: lastMsg });
+        summary.items.push({ id: app.id, name: app.name, status: 'failed', message: lastMsg, trustState: lastTrustState });
         this.emit('install:update', { appId: app.id, percent: 0, status: 'failed', text: lastMsg });
       }
     }
@@ -1474,7 +1765,7 @@ class ToolkitEngine extends EventEmitter {
   cancelInstall() {
     this.installCancelled = true;
     if (this.activeInstallProcess) {
-      spawn('taskkill', ['/T', '/F', '/PID', String(this.activeInstallProcess.pid)], { windowsHide: true });
+      this.killProcessTree(this.activeInstallProcess);
       this.activeInstallProcess = null;
       this.log('WARN', 'Installer', 'Install queue cancelled by user');
     }
@@ -1821,14 +2112,17 @@ class ToolkitEngine extends EventEmitter {
   }
 
   mergeReportsCsv(fileNames) {
-    const dir = path.join(this.writableRoot, 'reports');
+    validateReportFileNames(fileNames);
+    const dir = path.resolve(this.writableRoot, 'reports');
     const outPath = path.join(dir, `lab_summary_${new Date().toISOString().slice(0, 10)}.csv`);
     const rows = ['pc_name,scan_date,lab,room,os_build,health_score,disk_c_free_pct,ram_gb,failed_tests,warned_tests,broken_apps,cleanup_permanent,cleanup_total'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
     for (const f of fileNames) {
+      const fullPath = path.resolve(dir, path.basename(f));
+      if (!isPathInside(fullPath, dir, process.platform === 'win32')) continue;
       try {
-        const r = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        const r = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
         const tests = r.tests || [];
         const failed = tests.filter((t) => t.status === 'fail').length;
         const warned = tests.filter((t) => t.status === 'warn').length;

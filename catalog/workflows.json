@@ -1,0 +1,695 @@
+{
+  "schemaVersion": 1,
+  "workflows": [
+    {
+      "id": "no_internet",
+      "name": "No Internet Connection",
+      "symptom": "PC cannot load web pages, reach online services, or shows No Internet.",
+      "category": "Network",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "ipconfig",
+          "name": "Inspect Adapters & IP",
+          "why": "Confirm an active network adapter exists with a valid non-APIPA IPv4 address.",
+          "actionId": "net_ipconfig",
+          "params": {},
+          "stopOnFail": true
+        },
+        {
+          "id": "gateway",
+          "name": "Ping Default Gateway",
+          "why": "Verify local LAN/Wi-Fi connectivity to the router before testing external hosts.",
+          "actionId": "net_ping",
+          "params": { "Target": "", "Count": 2, "TimeoutMs": 1500 },
+          "stopOnFail": true
+        },
+        {
+          "id": "dns",
+          "name": "Resolve DNS Name",
+          "why": "Check whether domain names translate to IP addresses.",
+          "actionId": "net_dns",
+          "params": { "Name": "microsoft.com", "RecordType": "A" },
+          "stopOnFail": false
+        },
+        {
+          "id": "reach",
+          "name": "Check External Reachability",
+          "why": "Test HTTP/internet reachability beyond DNS.",
+          "actionId": "net_reach",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "trace",
+          "name": "Trace Route to 8.8.8.8",
+          "why": "Identify the hop where outbound traffic stops.",
+          "actionId": "net_trace",
+          "params": { "Target": "8.8.8.8", "MaxHops": 10 },
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "dns_flush",
+          "title": "Flush DNS Resolver Cache",
+          "whenStepFails": ["dns", "reach"],
+          "risk": "safe",
+          "needsAdmin": false,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Clears stale or poisoned local DNS entries safely with no reboot.",
+          "verifyStepId": "dns"
+        },
+        {
+          "actionId": "net_reset",
+          "title": "Reset Winsock & IP Stack",
+          "whenStepFails": ["ipconfig", "gateway", "reach", "trace"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Resets Windows networking stack when adapters or routing are corrupted.",
+          "verifyStepId": "reach"
+        }
+      ]
+    },
+    {
+      "id": "slow_computer",
+      "name": "Slow Computer",
+      "symptom": "General sluggishness, slow app launches, or freezing.",
+      "category": "Performance",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "memory",
+          "name": "Check Memory Pressure",
+          "why": "High RAM utilization causes heavy paging and severe slowdowns.",
+          "actionId": "diag_memory",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "storage",
+          "name": "Check Disk Free Space & Health",
+          "why": "Low free space or failing drives throttle Windows performance.",
+          "actionId": "diag_storage",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "startup",
+          "name": "Check Startup Items & Services",
+          "why": "Excessive startup apps compete for CPU and disk during and after boot.",
+          "actionId": "diag_startup",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "events",
+          "name": "Scan Recent Error Events",
+          "why": "Spot recurring disk, driver, or app crashes slowing the OS.",
+          "actionId": "diag_events",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "clean_temp",
+          "title": "Clean Temporary Files",
+          "whenStepFails": ["storage"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Reclaims stale temporary files to relieve low disk space pressure.",
+          "verifyStepId": "storage"
+        },
+        {
+          "actionId": "clean_app_caches",
+          "title": "Clear App Caches",
+          "whenStepFails": ["storage"],
+          "risk": "safe",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Clears rebuildable caches from Teams, Zoom, VS Code, and build tools.",
+          "verifyStepId": "storage"
+        },
+        {
+          "actionId": "internals_autoruns",
+          "title": "Review Autoruns Entries",
+          "whenStepFails": ["startup"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Inspect unnecessary startup programs before disabling them.",
+          "verifyStepId": "startup"
+        }
+      ]
+    },
+    {
+      "id": "high_cpu",
+      "name": "High CPU Usage",
+      "symptom": "Fans spinning loudly, CPU pinned near 100%, or lagging input.",
+      "category": "Performance",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "hardware",
+          "name": "Check CPU & Thermal Status",
+          "why": "Verify CPU load, throttling, and temperature readings.",
+          "actionId": "diag_hardware",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "startup",
+          "name": "Check Startup & Background Services",
+          "why": "Identify background services running continuously.",
+          "actionId": "diag_startup",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "events",
+          "name": "Check System Events",
+          "why": "Detect crash loops or WHEA/thermal alerts.",
+          "actionId": "diag_events",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "internals_process_control",
+          "title": "Inspect / Control Runaway Process",
+          "whenStepFails": ["hardware", "startup"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Lower priority, suspend, or terminate verified non-critical runaway processes.",
+          "verifyStepId": "hardware"
+        }
+      ]
+    },
+    {
+      "id": "high_ram",
+      "name": "High RAM Usage",
+      "symptom": "Out-of-memory warnings, browser tabs crashing, or high swap usage.",
+      "category": "Performance",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "memory",
+          "name": "Analyze Memory Usage & Top Consumers",
+          "why": "Find which processes consume the most physical memory.",
+          "actionId": "diag_memory",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "startup",
+          "name": "Check Startup Footprint",
+          "why": "Identify auto-launched apps holding RAM from login.",
+          "actionId": "diag_startup",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "internals_process_control",
+          "title": "Terminate Non-Critical Memory Hog",
+          "whenStepFails": ["memory"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Safely stops approved non-OS processes consuming excessive memory.",
+          "verifyStepId": "memory"
+        },
+        {
+          "actionId": "clean_browsers",
+          "title": "Clear Browser Caches",
+          "whenStepFails": ["memory"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Clears bloated browser caches (cookies/history remain opt-in).",
+          "verifyStepId": "memory"
+        }
+      ]
+    },
+    {
+      "id": "windows_update_failure",
+      "name": "Windows Update Failure",
+      "symptom": "Windows Updates fail to download, stall, or throw install errors.",
+      "category": "Windows",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "windows",
+          "name": "Check Windows Update & Reboot State",
+          "why": "Confirm activation, pending reboots, and update age.",
+          "actionId": "diag_windows",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "storage",
+          "name": "Verify Free Disk Space",
+          "why": "Feature and cumulative updates require sufficient free space.",
+          "actionId": "diag_storage",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "network",
+          "name": "Verify Network & Time Sync",
+          "why": "TLS certificate checks and downloads require connectivity and accurate time.",
+          "actionId": "diag_network",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "clean_wu_cache",
+          "title": "Clear Windows Update Cache",
+          "whenStepFails": ["windows", "storage"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Removes corrupted SoftwareDistribution download payloads.",
+          "verifyStepId": "windows"
+        },
+        {
+          "actionId": "wu_reset",
+          "title": "Reset Windows Update Components",
+          "whenStepFails": ["windows"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": true,
+          "rationale": "Reversible reset of wuauserv/bits/cryptsvc and SoftwareDistribution/catroot2.",
+          "verifyStepId": "windows"
+        },
+        {
+          "actionId": "dism",
+          "title": "DISM RestoreHealth",
+          "whenStepFails": ["windows"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Repairs corrupted Windows component store metadata.",
+          "verifyStepId": "windows"
+        },
+        {
+          "actionId": "sfc",
+          "title": "SFC System File Check",
+          "whenStepFails": ["windows"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Repairs missing or damaged protected OS files.",
+          "verifyStepId": "windows"
+        }
+      ]
+    },
+    {
+      "id": "domain_connectivity",
+      "name": "Domain Connectivity Problem",
+      "symptom": "Domain trust relationship failed, UAC rejects domain credentials, or DC unreachable.",
+      "category": "Identity",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "domain",
+          "name": "Check AD Membership, DC & Trust",
+          "why": "Checks domain controller reachability, Kerberos clock skew, and NETLOGON errors.",
+          "actionId": "diag_domain",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "dns",
+          "name": "Check DNS Configuration",
+          "why": "Domain controllers require internal AD DNS, not public DNS servers.",
+          "actionId": "net_dns",
+          "params": { "Name": "microsoft.com", "RecordType": "A" },
+          "stopOnFail": false
+        },
+        {
+          "id": "network",
+          "name": "Check Network & Time Sync",
+          "why": "Kerberos rejects authentication when clock skew exceeds 5 minutes.",
+          "actionId": "diag_network",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "domain_fix_toolkit",
+          "title": "Domain Problem Solver (No UAC)",
+          "whenStepFails": ["domain", "dns"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Runs user-level quick fixes, AD LDAP checks, or exports an offline bundle.",
+          "verifyStepId": "domain"
+        },
+        {
+          "actionId": "repair_domain_trust",
+          "title": "In-Place Domain Trust Repair",
+          "whenStepFails": ["domain"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Fixes public DNS, syncs DC clock, and repairs secure channel in-place.",
+          "verifyStepId": "domain"
+        },
+        {
+          "actionId": "time_sync",
+          "title": "Force Windows Time Sync",
+          "whenStepFails": ["domain", "network"],
+          "risk": "safe",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Corrects Kerberos clock skew against the domain controller or NTP.",
+          "verifyStepId": "network"
+        }
+      ]
+    },
+    {
+      "id": "gpu_display_driver",
+      "name": "GPU / Display Driver Problem",
+      "symptom": "Wrong resolution, oversized icons, Basic Display Adapter, or GPU crashes.",
+      "category": "Hardware",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "drivers",
+          "name": "Inspect Display Adapters & PCI IDs",
+          "why": "Detect missing/disabled GPU drivers and Basic Display fallback.",
+          "actionId": "diag_drivers",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "events",
+          "name": "Check Crash & Driver Events",
+          "why": "Review recent display reset or driver crash events.",
+          "actionId": "diag_events",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "repair_gpu_drivers",
+          "title": "Fix Graphics Drivers (Intel/AMD/NVIDIA)",
+          "whenStepFails": ["drivers", "events"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Re-enables display adapters and installs verified offline, Catalog, or WU drivers.",
+          "verifyStepId": "drivers"
+        }
+      ]
+    },
+    {
+      "id": "printer_not_working",
+      "name": "Printer Not Working",
+      "symptom": "Print jobs stuck, printer offline, or spooler unresponsive.",
+      "category": "Hardware",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "peripherals",
+          "name": "Check Printer Error & Stuck Jobs",
+          "why": "Detect offline/error printer states and jobs stuck over 1 hour.",
+          "actionId": "diag_peripherals",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "inventory",
+          "name": "Inspect Printer Queues & Drivers",
+          "why": "Verify configured queues, ports, and installed printer drivers.",
+          "actionId": "hw_printers",
+          "params": { "Operation": "Inventory", "Mode": "Preview" },
+          "stopOnFail": false
+        },
+        {
+          "id": "reach",
+          "name": "Check Network Reachability",
+          "why": "Separate network issues from queue/driver issues.",
+          "actionId": "net_reach",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "reset_spooler",
+          "title": "Reset Print Spooler & Clear Queue",
+          "whenStepFails": ["peripherals", "inventory"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Stops Spooler, clears jammed queue files, and restarts cleanly (interrupts active jobs).",
+          "verifyStepId": "peripherals"
+        }
+      ]
+    },
+    {
+      "id": "disk_almost_full",
+      "name": "Disk Almost Full",
+      "symptom": "Low disk space warnings, failed installs, or C: drive near 100%.",
+      "category": "Storage",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "storage",
+          "name": "Check Free Space & Drive Health",
+          "why": "Measure exact free space across volumes.",
+          "actionId": "diag_storage",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "space",
+          "name": "Analyze Largest Folders & Files",
+          "why": "Locate the exact directories consuming disk space.",
+          "actionId": "storage_space_analyzer",
+          "params": { "RootPath": "C:\\", "TopFolders": 15, "TopFiles": 20, "MaxSeconds": 15 },
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "clean_temp",
+          "title": "Clean Temporary Files",
+          "whenStepFails": ["storage", "space"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Safely clears stale temp files.",
+          "verifyStepId": "storage"
+        },
+        {
+          "actionId": "clean_wu_cache",
+          "title": "Clean Windows Update Cache",
+          "whenStepFails": ["storage"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Reclaims old Windows Update downloads.",
+          "verifyStepId": "storage"
+        },
+        {
+          "actionId": "clean_recycle",
+          "title": "Empty Recycle Bin",
+          "whenStepFails": ["storage"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Frees deleted items retained in Recycle Bin.",
+          "verifyStepId": "storage"
+        },
+        {
+          "actionId": "clean_dism",
+          "title": "DISM Component Cleanup",
+          "whenStepFails": ["storage"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Reclaims superseded WinSxS components.",
+          "verifyStepId": "storage"
+        }
+      ]
+    },
+    {
+      "id": "windows_startup",
+      "name": "Windows Startup Problem",
+      "symptom": "Very slow boot, failed services on startup, or broken shell components.",
+      "category": "Windows",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "startup",
+          "name": "Check Startup Items & Auto Services",
+          "why": "Spot excessive startup items and stopped automatic services.",
+          "actionId": "diag_startup",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "events",
+          "name": "Check Boot & Service Error Events",
+          "why": "Find critical boot/service timeouts or failures.",
+          "actionId": "diag_events",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "windows",
+          "name": "Check Pending Reboot & OS State",
+          "why": "Detect stalled updates or reboot loops.",
+          "actionId": "diag_windows",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "internals_autoruns",
+          "title": "Review Startup Entries",
+          "whenStepFails": ["startup"],
+          "risk": "caution",
+          "needsAdmin": false,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Inspect and disable problematic logon entries.",
+          "verifyStepId": "startup"
+        },
+        {
+          "actionId": "sfc",
+          "title": "SFC System File Check",
+          "whenStepFails": ["events", "windows"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Repairs corrupted boot/shell system files.",
+          "verifyStepId": "windows"
+        },
+        {
+          "actionId": "dism",
+          "title": "DISM RestoreHealth",
+          "whenStepFails": ["windows"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Repairs Windows image corruption affecting startup.",
+          "verifyStepId": "windows"
+        }
+      ]
+    },
+    {
+      "id": "bsod_crash",
+      "name": "Blue Screen / Crash Investigation",
+      "symptom": "Unexpected restarts, BugCheck / BSOD errors, or Kernel-Power 41 events.",
+      "category": "Stability",
+      "prerequisites": [],
+      "steps": [
+        {
+          "id": "events",
+          "name": "Inspect BSOD / KP41 Events",
+          "why": "Confirm recent unexpected shutdowns and BugCheck codes.",
+          "actionId": "diag_events",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "drivers",
+          "name": "Inspect Problem & GPU Drivers",
+          "why": "Faulty drivers are the leading cause of Windows BSODs.",
+          "actionId": "diag_drivers",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "memory",
+          "name": "Check Memory Pressure",
+          "why": "Rule out exhaustion or unstable memory symptoms.",
+          "actionId": "diag_memory",
+          "params": {},
+          "stopOnFail": false
+        },
+        {
+          "id": "storage",
+          "name": "Check Disk SMART & Errors",
+          "why": "Rule out failing SSD/HDD causing kernel crashes.",
+          "actionId": "diag_storage",
+          "params": {},
+          "stopOnFail": false
+        }
+      ],
+      "proposedActions": [
+        {
+          "actionId": "repair_gpu_drivers",
+          "title": "Update/Repair Graphics Drivers",
+          "whenStepFails": ["drivers"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": true,
+          "supportsUndo": false,
+          "rationale": "Addresses display-driver BugChecks with verified drivers.",
+          "verifyStepId": "drivers"
+        },
+        {
+          "actionId": "sfc",
+          "title": "SFC System File Check",
+          "whenStepFails": ["events"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Checks for corrupted kernel/system binaries.",
+          "verifyStepId": "events"
+        },
+        {
+          "actionId": "dism",
+          "title": "DISM RestoreHealth",
+          "whenStepFails": ["events"],
+          "risk": "caution",
+          "needsAdmin": true,
+          "supportsPreview": false,
+          "supportsUndo": false,
+          "rationale": "Repairs corrupted OS component store.",
+          "verifyStepId": "events"
+        }
+      ]
+    }
+  ]
+}

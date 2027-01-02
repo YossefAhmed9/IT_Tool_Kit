@@ -430,7 +430,7 @@ test('enable_local_admin manifest, Preview, non-existent/system guards, and CLI 
 });
 
 test('auto-elevation setting, pending install persistence, and --no-auto-elevate flag work cleanly', () => {
-  assert.equal(DEFAULT_SETTINGS.autoElevateOnStart, true);
+  assert.equal(DEFAULT_SETTINGS.autoElevateOnStart, false);
 
   const cliCheck = parseCliArgs(['ITToolkit.exe', '--no-auto-elevate'], true);
   assert.equal(cliCheck.isCli, false);
