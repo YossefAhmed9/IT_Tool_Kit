@@ -1218,9 +1218,328 @@ body.terminal-open #toast-container {
   text-decoration: underline;
 }
 
+/* Network Toolbox screen helpers */
+.net-panel {
+  min-width: 0;
+}
+.net-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.net-form-grid .form-field {
+  margin-bottom: 0;
+  min-width: 0;
+}
+.net-form-grid input,
+.net-form-grid select {
+  width: 100%;
+  min-width: 0;
+}
+.net-form-actions {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+.net-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  margin: 10px 0;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+.net-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.net-kpi {
+  border: 2px solid var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+  min-width: 0;
+}
+.net-kpi .kv-value {
+  font-weight: 700;
+  color: var(--text);
+}
+.net-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  margin-top: 8px;
+}
+.net-check-row input[type="checkbox"],
+.net-bundle-chk,
+.net-prof-cb {
+  flex-shrink: 0;
+  margin: 0;
+}
+.net-bundle-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 8px 0;
+}
+.net-bundle-checks .net-check-row {
+  margin-top: 0;
+}
+.net-adapter-card {
+  border: 2px solid var(--border);
+  background: var(--bg);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.net-adapter-card:last-child {
+  margin-bottom: 0;
+}
+.net-status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.net-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.net-toolbar select,
+.net-toolbar input[type="number"] {
+  min-width: 96px;
+}
+.net-inline-filter {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.net-profile-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  word-break: break-word;
+  user-select: text;
+}
+
+/* Guided Troubleshooting screen helpers */
+.ts-readonly-note,
+.ts-session-shortcut {
+  margin-bottom: 12px;
+}
+.ts-errors {
+  margin-bottom: 12px;
+}
+.ts-error-list {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.ts-workflow-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.ts-workflow-card.ts-featured {
+  border-color: var(--primary);
+}
+.ts-featured-badge {
+  letter-spacing: 0.5px;
+}
+.ts-symptom {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.ts-prereqs {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+  padding: 6px 8px;
+  border: 1px dotted var(--border);
+  background: var(--bg);
+}
+.ts-workflow-meta {
+  margin-top: 2px;
+}
+.ts-progress-card {
+  border-color: var(--primary);
+}
+.ts-progress-text {
+  margin-top: 6px;
+  word-break: break-word;
+}
+.ts-session {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+.ts-resolution-banner {
+  border-color: var(--primary);
+}
+.ts-res-head {
+  gap: 8px;
+}
+.ts-res-badge {
+  font-size: calc(12px * var(--font-scale));
+}
+.ts-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ts-step {
+  border: 2px solid var(--border);
+  border-left-width: 4px;
+  background: var(--bg);
+  padding: 10px 12px;
+  min-width: 0;
+}
+.ts-step-pass,
+.ts-step-ok {
+  border-left-color: var(--success);
+}
+.ts-step-warning,
+.ts-step-warn {
+  border-left-color: var(--warning);
+}
+.ts-step-fail,
+.ts-step-error {
+  border-left-color: var(--error);
+}
+.ts-step-unknown {
+  border-left-color: var(--info);
+}
+.ts-step-skipped {
+  border-left-color: var(--text-muted);
+  opacity: 0.85;
+}
+.ts-step-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dotted var(--border);
+}
+.ts-step-num {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.ts-step-name {
+  color: var(--text);
+  word-break: break-word;
+}
+.ts-step-duration {
+  font-size: calc(11.5px * var(--font-scale));
+  white-space: nowrap;
+}
+.ts-step-transition {
+  font-size: calc(11px * var(--font-scale));
+}
+.ts-step-why {
+  margin-top: 6px;
+  font-size: calc(12.5px * var(--font-scale));
+  color: var(--text-muted);
+  word-break: break-word;
+}
+.ts-step-summary {
+  margin-top: 6px;
+  color: var(--text);
+  word-break: break-word;
+  user-select: text;
+}
+.ts-step-details,
+.ts-repair-evidence {
+  margin-top: 8px;
+}
+.ts-step-details summary,
+.ts-repair-evidence summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: calc(12px * var(--font-scale));
+}
+.ts-step-evidence {
+  margin-top: 6px;
+}
+.ts-skip-reason {
+  margin-bottom: 6px;
+  color: var(--warning);
+}
+.ts-evidence-list {
+  margin: 4px 0 0 18px;
+  padding: 0;
+  line-height: 1.45;
+  word-break: break-word;
+  user-select: text;
+}
+.ts-causes-grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.ts-cause-card {
+  margin-bottom: 0;
+  background: var(--bg);
+}
+.ts-cause-title {
+  margin-bottom: 6px;
+  color: var(--text);
+  word-break: break-word;
+}
+.ts-next-step {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--border);
+  font-size: calc(12.5px * var(--font-scale));
+  color: var(--text);
+  word-break: break-word;
+}
+.ts-repairs-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.ts-repair-card {
+  background: var(--bg);
+}
+.ts-params-line,
+.ts-verify-steps {
+  font-size: calc(11.5px * var(--font-scale));
+  word-break: break-word;
+}
+.ts-inline-error,
+.ts-inline-note {
+  margin: 6px 0 0 0;
+  padding: 8px 10px;
+}
+.ts-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ts-preview-box {
+  margin-top: 2px;
+  max-height: 200px;
+}
+.ts-history {
+  min-width: 0;
+}
+
 /* Responsive breakpoint for 1100px minimum width */
 @media (max-width: 1180px) {
   .gauge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .install-layout { grid-template-columns: 165px minmax(0, 1fr) 250px; }
   .two-col { grid-template-columns: minmax(0, 1fr); }
+  .ts-workflow-grid,
+  .ts-causes-grid,
+  .ts-repairs-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .net-kpi-row { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 }

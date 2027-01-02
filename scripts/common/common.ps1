@@ -733,6 +733,92 @@ function Sync-SystemClock {
     }
 }
 
+function Get-PolicyManagementContext {
+    $isDomainJoined = $false
+    $domainName = ''
+    $isMdmEnrolled = $false
+    $mdmProviders = @()
+    $policySubkeys = @()
+    $hasWinPolicies = $false
+    $managementSources = @()
+
+    try {
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        if ($cs -and $cs.PartOfDomain) {
+            $isDomainJoined = $true
+            $domainName = [string]$cs.Domain
+            $managementSources += 'ActiveDirectory'
+        }
+    } catch {}
+
+    try {
+        $enrollPath = 'HKLM:\SOFTWARE\Microsoft\Enrollments'
+        if (Test-Path -LiteralPath $enrollPath) {
+            $enrollKeys = @(Get-ChildItem -LiteralPath $enrollPath -ErrorAction SilentlyContinue)
+            $providerSet = @{}
+            foreach ($ek in $enrollKeys) {
+                try {
+                    $props = Get-ItemProperty -LiteralPath $ek.PSPath -ErrorAction SilentlyContinue
+                    if ($null -eq $props) { continue }
+                    $providerId = ''
+                    $upn = ''
+                    $enrollState = $null
+                    if ($props.PSObject.Properties['ProviderID']) {
+                        $providerId = [string]$props.ProviderID
+                    }
+                    if ($props.PSObject.Properties['UPN']) {
+                        $upn = [string]$props.UPN
+                    }
+                    if ($props.PSObject.Properties['EnrollmentState']) {
+                        $enrollState = $props.EnrollmentState
+                    }
+                    if (-not [string]::IsNullOrWhiteSpace($providerId)) {
+                        if (($enrollState -eq 1) -or (-not [string]::IsNullOrWhiteSpace($upn))) {
+                            $providerSet[$providerId] = $true
+                        }
+                    }
+                } catch {}
+            }
+            if ($providerSet.Count -gt 0) {
+                $isMdmEnrolled = $true
+                $mdmProviders = @($providerSet.Keys | Sort-Object)
+                $managementSources += 'MDM'
+            }
+        }
+    } catch {}
+
+    try {
+        $winPolPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows'
+        if (Test-Path -LiteralPath $winPolPath) {
+            $subkeys = @(Get-ChildItem -LiteralPath $winPolPath -ErrorAction SilentlyContinue)
+            if ($subkeys.Count -gt 0) {
+                $hasWinPolicies = $true
+                $policySubkeys = @($subkeys | ForEach-Object { [string]$_.PSChildName } | Sort-Object)
+                $managementSources += 'WindowsPolicies'
+            }
+        }
+    } catch {}
+
+    $policyManaged = [bool]($isDomainJoined -or $isMdmEnrolled -or $hasWinPolicies)
+    $note = if ($policyManaged) {
+        'Managed by: ' + ($managementSources -join ', ') + '. Local changes may be overwritten on policy refresh.'
+    } else {
+        'No Active Directory domain, MDM enrollment, or Windows policy subkeys detected.'
+    }
+
+    return [ordered]@{
+        isDomainJoined    = [bool]$isDomainJoined
+        domain            = $domainName
+        isMdmEnrolled     = [bool]$isMdmEnrolled
+        mdmProviders      = @($mdmProviders)
+        policyKeysPresent = [bool]$hasWinPolicies
+        policySubkeys     = @($policySubkeys)
+        policyManaged     = [bool]$policyManaged
+        managementSources = @($managementSources)
+        note              = $note
+    }
+}
+
 function Write-Result {
     param(
         [Parameter(Mandatory = $true)]
@@ -748,7 +834,11 @@ function Write-Result {
         [Nullable[Int64]]$BytesFreed = $null,
         [object]$Undo = $null,
         [string]$Risk = '',
-        [Nullable[bool]]$NeedsAdmin = $null
+        [Nullable[bool]]$NeedsAdmin = $null,
+        [object[]]$Findings = $null,
+        [string[]]$Warnings = $null,
+        [object]$Verification = $null,
+        [object[]]$Outputs = $null
     )
     if ($null -eq $Data) { $Data = @{} }
     if ($null -eq $Messages) { $Messages = @() }
@@ -773,6 +863,18 @@ function Write-Result {
     }
     if ($PSBoundParameters.ContainsKey('NeedsAdmin') -and $null -ne $NeedsAdmin) {
         $payload['needsAdmin'] = [bool]$NeedsAdmin
+    }
+    if ($PSBoundParameters.ContainsKey('Findings') -and $null -ne $Findings) {
+        $payload['findings'] = @($Findings)
+    }
+    if ($PSBoundParameters.ContainsKey('Warnings') -and $null -ne $Warnings) {
+        $payload['warnings'] = @($Warnings)
+    }
+    if ($PSBoundParameters.ContainsKey('Verification') -and $null -ne $Verification) {
+        $payload['verification'] = $Verification
+    }
+    if ($PSBoundParameters.ContainsKey('Outputs') -and $null -ne $Outputs) {
+        $payload['outputs'] = @($Outputs)
     }
     $json = $payload | ConvertTo-Json -Compress -Depth 6
     [Console]::Out.WriteLine("RESULT:$json")

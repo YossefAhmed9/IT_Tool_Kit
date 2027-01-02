@@ -111,10 +111,27 @@ contextBridge.exposeInMainWorld('ittoolkit', {
     },
   },
   scripts: {
+    cancel: (runId) => ipcRenderer.invoke('scripts:cancel', runId),
     onProgress: (cb) => {
       const h = (_e, data) => cb(data);
       ipcRenderer.on('scripts:progress', h);
       return () => ipcRenderer.removeListener('scripts:progress', h);
     },
+  },
+  network: {
+    runTool: (actionId, params, runId) => ipcRenderer.invoke('network:runTool', actionId, params, runId),
+    listProfiles: () => ipcRenderer.invoke('network:listProfiles'),
+    saveProfile: (profile) => ipcRenderer.invoke('network:saveProfile', profile),
+    deleteProfile: (profileId) => ipcRenderer.invoke('network:deleteProfile', profileId),
+    exportProfiles: (profileIds) => ipcRenderer.invoke('network:exportProfiles', profileIds),
+    importProfiles: () => ipcRenderer.invoke('network:importProfiles'),
+    runBundle: (opts) => ipcRenderer.invoke('network:runBundle', opts),
+  },
+  troubleshoot: {
+    listWorkflows: () => ipcRenderer.invoke('troubleshoot:listWorkflows'),
+    runWorkflow: (workflowId, opts) => ipcRenderer.invoke('troubleshoot:runWorkflow', workflowId, opts),
+    verifyRemediation: (sessionId, actionId, actionResult) => ipcRenderer.invoke('troubleshoot:verifyRemediation', sessionId, actionId, actionResult),
+    listHistory: (limit) => ipcRenderer.invoke('troubleshoot:listHistory', limit),
+    exportSession: (sessionId) => ipcRenderer.invoke('troubleshoot:exportSession', sessionId),
   },
 });

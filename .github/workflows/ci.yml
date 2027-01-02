@@ -52,9 +52,10 @@ jobs:
           const { ToolkitEngine } = require('./src/main/engine');
           const e = new ToolkitEngine({ isPackaged: false, execPath: process.execPath, resourcesPath: process.cwd() });
           const m = e.loadActions();
+          const wf = e.troubleshoot.loadWorkflows();
           const i = e.verifyIntegrity();
-          console.log({ actions: m.actions.length, manifestErrors: m.errors, integrityOk: i.ok, checkedCount: i.checkedCount, mismatches: i.mismatches, missing: i.missing, extra: i.extra });
-          if (m.errors.length > 0 || !i.ok) process.exit(1);
+          console.log({ actions: m.actions.length, manifestErrors: m.errors, workflows: wf.workflows.length, workflowErrors: wf.errors, integrityOk: i.ok, checkedCount: i.checkedCount, mismatches: i.mismatches, missing: i.missing, extra: i.extra });
+          if (m.errors.length > 0 || wf.errors.length > 0 || !i.ok) process.exit(1);
           "
 
       - name: Run unit tests
@@ -107,3 +108,15 @@ jobs:
       - name: Run labcleanup tests
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/labcleanup.test.js
+
+      - name: Run security foundation tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/security_foundation.test.js
+
+      - name: Run network toolbox tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/network_toolbox.test.js
+
+      - name: Run troubleshoot tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/troubleshoot.test.js

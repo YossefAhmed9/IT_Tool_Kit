@@ -1,0 +1,1414 @@
+{
+  "schemaVersion": 1,
+  "workflows": [
+    {
+      "id": "no_internet",
+      "name": "No Internet Connection",
+      "category": "Network",
+      "symptom": "PC cannot browse websites or reach external services.",
+      "description": "Checks adapters & IP, gateway, DNS, external reachability, and Wi-Fi signal step by step before suggesting approved repairs.",
+      "prerequisites": [
+        "Standard user works for diagnosis; some repairs require Administrator."
+      ],
+      "featured": true,
+      "steps": [
+        {
+          "id": "adapters",
+          "name": "Adapters & IP Address",
+          "why": "Verify an active network adapter exists and received a valid IPv4 address (not APIPA 169.254.x.x).",
+          "actionId": "net_adapters_ip",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "gateway",
+          "name": "Default Gateway Ping",
+          "why": "Confirm the PC can communicate with the local router or campus switch gateway.",
+          "actionId": "net_ping",
+          "mode": "Apply",
+          "params": {
+            "Count": 2
+          },
+          "skipIf": {
+            "stepId": "adapters",
+            "outcomes": ["Fail"],
+            "reason": "Skipped because no active network adapter with a valid IPv4 address was detected."
+          }
+        },
+        {
+          "id": "dns",
+          "name": "DNS Name Resolution",
+          "why": "Confirm domain names like microsoft.com resolve through the configured DNS server.",
+          "actionId": "net_dns",
+          "mode": "Apply",
+          "params": {
+            "Name": "microsoft.com"
+          },
+          "skipIf": {
+            "stepId": "adapters",
+            "outcomes": ["Fail"],
+            "reason": "Skipped because no active network adapter with a valid IPv4 address was detected."
+          }
+        },
+        {
+          "id": "reach",
+          "name": "External Reachability",
+          "why": "Test gateway, DNS, and HTTP internet connectivity end-to-end.",
+          "actionId": "net_reach",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": {
+            "stepId": "adapters",
+            "outcomes": ["Fail"],
+            "reason": "Skipped because no active network adapter with a valid IPv4 address was detected."
+          }
+        },
+        {
+          "id": "wifi",
+          "name": "Wi-Fi Connection & Signal",
+          "why": "Inspect current wireless association and signal strength when using Wi-Fi.",
+          "actionId": "net_wifi_profiles",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "apipa_address",
+          "when": {
+            "stepId": "adapters",
+            "outcomes": ["Fail", "Warning"],
+            "matchText": "169\\.254\\.|APIPA"
+          },
+          "likelyCause": "DHCP lease failed and Windows assigned a self-configured APIPA (169.254.x.x) address.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Check the wall jack, VLAN, or DHCP server, then reset the network stack if needed.",
+          "proposedActions": [
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets Winsock and IP stack and flushes DNS so the adapter can renew a valid DHCP lease.",
+              "verifyStepIds": ["adapters", "gateway", "dns", "reach"]
+            },
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale local DNS cache entries after restoring IP connectivity.",
+              "verifyStepIds": ["dns", "reach"]
+            }
+          ]
+        },
+        {
+          "id": "no_active_adapter",
+          "when": {
+            "stepId": "adapters",
+            "outcomes": ["Fail"],
+            "notMatchText": "169\\.254\\.|APIPA"
+          },
+          "likelyCause": "No active Ethernet or Wi-Fi adapter is connected with a valid IPv4 address.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Verify physical Ethernet cabling, Wi-Fi switch/SSID connection, or adapter enablement before resetting the stack.",
+          "proposedActions": [
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Rebuilds the local TCP/IP and Winsock stack if a driver or stack hang is blocking adapter connectivity.",
+              "verifyStepIds": ["adapters", "gateway", "reach"]
+            }
+          ]
+        },
+        {
+          "id": "gateway_unreachable",
+          "when": {
+            "stepId": "gateway",
+            "outcomes": ["Fail"]
+          },
+          "likelyCause": "The default gateway did not reply to ping (local subnet, cable, VLAN, or IP stack issue).",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Confirm switch port link and gateway IP, then try resetting the network stack or running quick user network checks.",
+          "proposedActions": [
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets Winsock and TCP/IP stack to clear corrupt routing or interface state.",
+              "verifyStepIds": ["gateway", "dns", "reach"]
+            },
+            {
+              "actionId": "domain_fix_toolkit",
+              "params": {
+                "Method": "UserQuickFix"
+              },
+              "rationale": "Runs no-UAC DNS flush and Kerberos/domain network quick checks on campus workstations.",
+              "verifyStepIds": ["gateway", "dns"]
+            }
+          ]
+        },
+        {
+          "id": "gateway_packet_loss",
+          "when": {
+            "stepId": "gateway",
+            "outcomes": ["Warning"]
+          },
+          "likelyCause": "Intermittent packet loss to the default gateway indicates unstable Wi-Fi, bad cabling, or local congestion.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Inspect Ethernet patch cable or Wi-Fi signal strength; reset the network stack if loss persists.",
+          "proposedActions": [
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Clears stale TCP/IP and Winsock state that can cause intermittent drops.",
+              "verifyStepIds": ["gateway", "reach"]
+            }
+          ]
+        },
+        {
+          "id": "dns_failure",
+          "when": {
+            "stepId": "dns",
+            "outcomes": ["Fail"]
+          },
+          "likelyCause": "DNS name resolution is failing or pointing to an unreachable DNS server.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Flush DNS cache and verify configured DNS servers on the active adapter.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale or poisoned local DNS resolver cache entries.",
+              "verifyStepIds": ["dns", "reach"]
+            },
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets the network stack if DNS client state remains broken after flushing cache.",
+              "verifyStepIds": ["adapters", "dns", "reach"]
+            },
+            {
+              "actionId": "domain_fix_toolkit",
+              "params": {
+                "Method": "UserQuickFix"
+              },
+              "rationale": "Flushes DNS and refreshes campus Kerberos tickets without requiring local UAC elevation.",
+              "verifyStepIds": ["dns"]
+            }
+          ]
+        },
+        {
+          "id": "dns_slow",
+          "when": {
+            "stepId": "dns",
+            "outcomes": ["Warning"]
+          },
+          "likelyCause": "DNS resolution succeeded but responded slowly (over 500 ms), suggesting a sluggish or secondary DNS server.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Flush DNS cache and verify primary campus DNS server latency.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Forces fresh DNS lookups without stale cached failures.",
+              "verifyStepIds": ["dns"]
+            }
+          ]
+        },
+        {
+          "id": "reach_blocked",
+          "when": {
+            "all": [
+              {
+                "stepId": "dns",
+                "outcomes": ["Pass", "Warning"]
+              },
+              {
+                "stepId": "reach",
+                "outcomes": ["Fail"]
+              }
+            ]
+          },
+          "likelyCause": "DNS works but external HTTP reachability failed — possible proxy policy, captive portal, TLS clock skew, or firewall block.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Check browser proxy policies, ensure system clock is accurate for HTTPS, and verify campus firewall or captive portal login.",
+          "proposedActions": [
+            {
+              "actionId": "reset_browser",
+              "params": {
+                "RemovePolicies": true,
+                "RemoveExtensions": false
+              },
+              "rationale": "Removes stale or misconfigured browser proxy policies (reversible via Undo).",
+              "verifyStepIds": ["reach"]
+            },
+            {
+              "actionId": "time_sync",
+              "params": {},
+              "rationale": "Corrects clock drift that can break TLS/HTTPS certificate validation to external sites.",
+              "verifyStepIds": ["reach"]
+            },
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets Winsock LSPs and TCP/IP settings if local socket filtering is blocking HTTP traffic.",
+              "verifyStepIds": ["gateway", "dns", "reach"]
+            }
+          ]
+        },
+        {
+          "id": "reach_partial",
+          "when": {
+            "stepId": "reach",
+            "outcomes": ["Warning"]
+          },
+          "likelyCause": "External connectivity is partially degraded or blocked on specific endpoints.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Flush DNS and check browser proxy policies if specific web apps fail to load.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale DNS records for intermittently unreachable hosts.",
+              "verifyStepIds": ["dns", "reach"]
+            },
+            {
+              "actionId": "reset_browser",
+              "params": {
+                "RemovePolicies": true,
+                "RemoveExtensions": false
+              },
+              "rationale": "Removes restrictive or stale browser proxy policies.",
+              "verifyStepIds": ["reach"]
+            }
+          ]
+        },
+        {
+          "id": "wifi_weak_signal",
+          "when": {
+            "stepId": "wifi",
+            "outcomes": ["Warning"]
+          },
+          "likelyCause": "Wi-Fi signal strength is weak (below 40%), causing slow speeds or dropped packets.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Move closer to the access point, switch to wired Ethernet if available, or reconnect to the strongest campus SSID.",
+          "proposedActions": [
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets the network stack if the Wi-Fi driver is stuck in a degraded state.",
+              "verifyStepIds": ["wifi", "gateway", "reach"]
+            }
+          ]
+        },
+        {
+          "id": "network_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "adapters",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "gateway",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "dns",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "reach",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "wifi",
+                "outcomes": ["Pass", "Unknown", "Skipped"]
+              }
+            ]
+          },
+          "likelyCause": "No network layer issue was detected; adapter, gateway, DNS, and internet checks all passed.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "If a specific site or app still fails, test that host with DNS Lookup, Port Check, or Traceroute in Network Tools.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "slow_computer",
+      "name": "Slow Computer",
+      "category": "Performance",
+      "symptom": "PC boots slowly, freezes, or feels sluggish during normal lab work.",
+      "description": "Checks memory pressure, storage free space & SMART health, startup items & stopped services, hardware/BIOS/thermals, and recent error logs.",
+      "prerequisites": [
+        "Standard user works for most checks; SMART health and CPU temperature require Administrator."
+      ],
+      "featured": true,
+      "steps": [
+        {
+          "id": "memory",
+          "name": "Memory Usage & Top Processes",
+          "why": "Identify high RAM utilization and processes consuming excessive memory.",
+          "actionId": "diag_memory",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "storage",
+          "name": "Disk Space & SMART Health",
+          "why": "Low free space or a failing drive severely slows Windows paging and I/O.",
+          "actionId": "diag_storage",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "startup",
+          "name": "Startup Items & Auto Services",
+          "why": "Excessive startup apps slow logon and stopped automatic services can hang apps.",
+          "actionId": "diag_startup",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "hardware",
+          "name": "Hardware, BIOS & Thermals",
+          "why": "Check CPU/RAM specs, aging BIOS, and thermal throttling if available.",
+          "actionId": "diag_hardware",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "Recent System & Disk Errors",
+          "why": "Surface repeated crashes, unexpected shutdowns, or NTFS/disk retries slowing the PC.",
+          "actionId": "diag_events",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "ram_pressure",
+          "when": {
+            "stepId": "memory",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "High RAM utilization is causing Windows to page heavily to disk.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Close unused memory-heavy apps or browser tabs (inspect top processes in evidence) and clear stale caches.",
+          "proposedActions": [
+            {
+              "actionId": "clean_browsers",
+              "params": {
+                "IncludeCookies": false,
+                "IncludeHistory": false
+              },
+              "rationale": "Clears bloated browser caches without touching saved cookies or history.",
+              "verifyStepIds": ["memory", "storage"]
+            },
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Frees space for the Windows pagefile and clears stale temporary files.",
+              "verifyStepIds": ["storage"]
+            }
+          ]
+        },
+        {
+          "id": "low_disk_or_smart",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Low free disk space or a SMART storage warning is degrading system responsiveness.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Reclaim disk space with approved cleanups immediately. If SMART reports Warning/Unhealthy, back up data and schedule drive replacement.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes old temporary files in %TEMP% and Windows\\Temp.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears Teams, Zoom, Office, VS Code, Gradle, and Dart Pub caches safely.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_wu_cache",
+              "params": {},
+              "rationale": "Removes downloaded Windows Update staging files under SoftwareDistribution\\Download.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_recycle",
+              "params": {},
+              "rationale": "Empties the Recycle Bin across drives after confirming nothing needs recovery.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_dism",
+              "params": {},
+              "rationale": "Runs DISM component cleanup to reclaim superseded WinSxS packages.",
+              "verifyStepIds": ["storage"]
+            }
+          ]
+        },
+        {
+          "id": "heavy_startup_or_services",
+          "when": {
+            "stepId": "startup",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Too many startup entries or stopped automatic services are slowing boot and background responsiveness.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Review startup entries in System Internals -> Autoruns and verify stopped automatic services.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes accumulated temporary files that slow shell and logon initialization.",
+              "verifyStepIds": ["startup", "storage"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears oversized desktop app caches that slow startup launches.",
+              "verifyStepIds": ["startup", "storage"]
+            }
+          ]
+        },
+        {
+          "id": "hardware_or_thermal",
+          "when": {
+            "stepId": "hardware",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Hardware warning detected (elevated CPU temperature causing throttling, or outdated BIOS).",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Inspect cooling vents/fans for dust if temperature is high, and check vendor support for firmware updates if BIOS is old.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Verifies system file integrity if thermal or power instability caused corruption.",
+              "verifyStepIds": ["hardware", "events"]
+            }
+          ]
+        },
+        {
+          "id": "recent_system_errors",
+          "when": {
+            "stepId": "events",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Recent System/Application crashes, unexpected shutdowns, or disk/NTFS errors suggest OS corruption or failing hardware.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Repair Windows component store and system files first; investigate hardware if disk/NTFS or BSOD events repeat.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Scans and repairs corrupted protected Windows system files.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store image backing SFC.",
+              "verifyStepIds": ["events"]
+            }
+          ]
+        },
+        {
+          "id": "performance_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "memory",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "storage",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "startup",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "hardware",
+                "outcomes": ["Pass", "Unknown"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "No major CPU, RAM, storage, startup, or event-log bottleneck was detected.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Check if a specific application is hanging or inspect live CPU/RAM usage in Process Control.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "domain_connectivity",
+      "name": "Domain & Login Connectivity",
+      "category": "Domain",
+      "symptom": "Domain sign-in, UAC elevation, Group Policy, or trust relationship is failing.",
+      "description": "Verifies Active Directory membership, DC reachability, secure channel trust, local IP/DNS, and Windows Time synchronization.",
+      "prerequisites": [
+        "Works as standard user for diagnostics; in-place trust repair requires domain credentials and Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "domain",
+          "name": "AD Membership, DC & Trust",
+          "why": "Check domain membership, Domain Controller reachability, secure channel health, clock skew, and break-glass local admins.",
+          "actionId": "diag_domain",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "adapters",
+          "name": "Adapters & IP Address",
+          "why": "Confirm the PC has a valid campus IPv4 address and internal DNS configuration.",
+          "actionId": "net_adapters_ip",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "dns",
+          "name": "DNS Name Resolution",
+          "why": "Confirm DNS is responsive before querying Domain Controllers or Kerberos.",
+          "actionId": "net_dns",
+          "mode": "Apply",
+          "params": {
+            "Name": "microsoft.com"
+          },
+          "skipIf": {
+            "stepId": "adapters",
+            "outcomes": ["Fail"],
+            "reason": "Skipped because no active network adapter with a valid IPv4 address was detected."
+          }
+        },
+        {
+          "id": "time_sync_check",
+          "name": "Windows Time Sync Status",
+          "why": "Kerberos authentication fails when PC clock drifts more than 5 minutes from the Domain Controller.",
+          "actionId": "diag_network",
+          "mode": "Apply",
+          "params": {
+            "Test": "net_time"
+          },
+          "extractTestId": "net_time",
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "domain_trust_broken",
+          "when": {
+            "stepId": "domain",
+            "outcomes": ["Fail", "Warning"],
+            "matchText": "TRUST BROKEN|trust|secure channel|NETLOGON|5719|3210|5722|5805"
+          },
+          "likelyCause": "The workstation's Active Directory secure channel or machine trust relationship is broken or failing to reach a DC at boot.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Try the no-UAC Domain Problem Solver first, or run Domain Trust Repair with authorized domain admin credentials.",
+          "proposedActions": [
+            {
+              "actionId": "domain_fix_toolkit",
+              "params": {
+                "Method": "UserQuickFix"
+              },
+              "rationale": "Flushes DNS and purges Kerberos tickets without requiring local UAC elevation.",
+              "verifyStepIds": ["domain", "dns"]
+            },
+            {
+              "actionId": "repair_domain_trust",
+              "params": {
+                "FixPublicDns": true,
+                "AllowFallbackUnjoin": false
+              },
+              "rationale": "Resets static public DNS, recovers AD services, syncs clock, and repairs the secure channel in-place.",
+              "verifyStepIds": ["domain", "time_sync_check"]
+            }
+          ]
+        },
+        {
+          "id": "domain_dc_unreachable",
+          "when": {
+            "stepId": "domain",
+            "outcomes": ["Fail", "Warning"],
+            "matchText": "Domain Controller|DC|LDAP|Kerberos|KDC"
+          },
+          "likelyCause": "A Domain Controller cannot be located or reached over campus DNS/network ports.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Verify the PC uses campus DNS (not public static DNS) and flush DNS before retrying domain diagnostics.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale cached DC/SRV DNS lookups.",
+              "verifyStepIds": ["dns", "domain"]
+            },
+            {
+              "actionId": "domain_fix_toolkit",
+              "params": {
+                "Method": "UserQuickFix"
+              },
+              "rationale": "Runs DNS flush and Kerberos ticket purge to restore DC discovery.",
+              "verifyStepIds": ["domain", "dns"]
+            }
+          ]
+        },
+        {
+          "id": "domain_clock_skew",
+          "when": {
+            "any": [
+              {
+                "stepId": "time_sync_check",
+                "outcomes": ["Fail", "Warning"]
+              },
+              {
+                "stepId": "domain",
+                "outcomes": ["Fail", "Warning"],
+                "matchText": "skew|clock|W32Time|time"
+              }
+            ]
+          },
+          "likelyCause": "Windows Time service is stopped or out of sync, risking Kerberos login and certificate failures.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Force Windows Time synchronization and re-verify clock health against the Domain Controller.",
+          "proposedActions": [
+            {
+              "actionId": "time_sync",
+              "params": {},
+              "rationale": "Starts W32Time if needed and resynchronizes the system clock.",
+              "verifyStepIds": ["time_sync_check", "domain"]
+            }
+          ]
+        },
+        {
+          "id": "domain_adapter_or_dns_issue",
+          "when": {
+            "any": [
+              {
+                "stepId": "adapters",
+                "outcomes": ["Fail"]
+              },
+              {
+                "stepId": "dns",
+                "outcomes": ["Fail"]
+              }
+            ]
+          },
+          "likelyCause": "Underlying network or DNS failure is preventing communication with Active Directory.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Flush DNS and verify network adapter assignment before running domain trust repair.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale DNS resolver entries that block DC lookup.",
+              "verifyStepIds": ["dns", "domain"]
+            },
+            {
+              "actionId": "domain_fix_toolkit",
+              "params": {
+                "Method": "UserQuickFix"
+              },
+              "rationale": "Runs user-level DNS and Kerberos reset without UAC.",
+              "verifyStepIds": ["dns", "domain"]
+            }
+          ]
+        },
+        {
+          "id": "domain_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "domain",
+                "outcomes": ["Pass", "Unknown"]
+              },
+              {
+                "stepId": "adapters",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "dns",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "time_sync_check",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "Domain connectivity, DNS, and time synchronization appear healthy.",
+          "confidence": "Medium",
+          "severity": "ok",
+          "recommendedNextStep": "If a specific user cannot sign in, verify account lockout status or password expiry in Active Directory.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "disk_almost_full",
+      "name": "Disk Almost Full",
+      "category": "Storage",
+      "symptom": "Low free space warnings, failed updates, or installers blocked on C:\\.",
+      "description": "Checks volume free space thresholds and performs a quick top-folder and file-category scan on C:\\ before suggesting cleanups.",
+      "prerequisites": [
+        "Standard user can scan user folders; Administrator unlocks Windows\\Temp, WU cache, and WinSxS cleanup."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "storage",
+          "name": "Drive Free Space",
+          "why": "Check whether any fixed drive is below the 15% warning or 5% critical threshold.",
+          "actionId": "diag_storage",
+          "mode": "Apply",
+          "params": {
+            "Test": "st_space"
+          },
+          "skipIf": null
+        },
+        {
+          "id": "space",
+          "name": "C:\\ Space Breakdown",
+          "why": "Identify the largest folders and file categories consuming disk space on C:\\.",
+          "actionId": "storage_space_analyzer",
+          "mode": "Apply",
+          "params": {
+            "RootPath": "C:\\",
+            "TopFolders": 15,
+            "TopFiles": 25,
+            "MaxSeconds": 20
+          },
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "disk_critically_full",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Fail"]
+          },
+          "likelyCause": "A fixed drive has critically low free space (below 5%), risking OS instability and failed updates.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Run safe cache cleanups first, then review the top folders in C:\\ Space Breakdown before removing large files.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Quickly deletes old temporary files in %TEMP% and Windows\\Temp.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_wu_cache",
+              "params": {},
+              "rationale": "Removes cached Windows Update download payloads.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_recycle",
+              "params": {},
+              "rationale": "Reclaims space held by deleted items in the Recycle Bin.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears Teams, Zoom, Office, VS Code, Gradle, and Dart Pub caches.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_browsers",
+              "params": {
+                "IncludeCookies": false,
+                "IncludeHistory": false
+              },
+              "rationale": "Clears browser cache folders while keeping cookies and history intact.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_dism",
+              "params": {},
+              "rationale": "Cleans superseded Windows components in WinSxS.",
+              "verifyStepIds": ["storage"]
+            }
+          ]
+        },
+        {
+          "id": "disk_low_space",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Warning"]
+          },
+          "likelyCause": "A fixed drive is running low on free space (below 15%).",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Clear temporary files and caches to keep at least 15-20% free headroom.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes stale temporary files safely.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears developer and conferencing app caches.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_browsers",
+              "params": {
+                "IncludeCookies": false,
+                "IncludeHistory": false
+              },
+              "rationale": "Clears Chrome, Edge, and Firefox cached files.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_wu_cache",
+              "params": {},
+              "rationale": "Removes downloaded Windows Update staging files.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_recycle",
+              "params": {},
+              "rationale": "Empties Recycle Bin across all drives.",
+              "verifyStepIds": ["storage"]
+            },
+            {
+              "actionId": "clean_dism",
+              "params": {},
+              "rationale": "Reclaims superseded WinSxS Windows component backups.",
+              "verifyStepIds": ["storage"]
+            }
+          ]
+        },
+        {
+          "id": "disk_space_healthy",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Pass"]
+          },
+          "likelyCause": "All fixed drives currently have at least 15% free space.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Review the C:\\ Space Breakdown evidence above only if you want to proactively trim large datasets or installers.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "windows_update_failure",
+      "name": "Windows Update Failure",
+      "category": "Windows",
+      "symptom": "Windows Updates fail to download, install, or repeatedly roll back.",
+      "description": "Checks OS activation/update age/pending reboot, external reachability, free disk space, and recent system errors before suggesting update repairs.",
+      "prerequisites": [
+        "Standard user works for diagnosis; update reset, DISM, SFC, and time sync require Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "windows",
+          "name": "Windows OS & Update Status",
+          "why": "Check activation state, days since last hotfix, pending reboot flags, and system uptime.",
+          "actionId": "diag_windows",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "reach",
+          "name": "External Reachability",
+          "why": "Confirm the PC can reach Microsoft endpoints to download updates.",
+          "actionId": "net_reach",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "storage",
+          "name": "Drive Free Space",
+          "why": "Cumulative Windows Updates fail when C:\\ lacks sufficient staging space.",
+          "actionId": "diag_storage",
+          "mode": "Apply",
+          "params": {
+            "Test": "st_space"
+          },
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "System & App Error Logs",
+          "why": "Check for recent crash or disk errors that indicate corruption during update installs.",
+          "actionId": "diag_events",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "wu_disk_space",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Insufficient free disk space on the system drive is blocking Windows Update downloads or staging.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Clear the Windows Update download cache and reclaim space before retrying updates.",
+          "proposedActions": [
+            {
+              "actionId": "clean_wu_cache",
+              "params": {},
+              "rationale": "Clears stalled SoftwareDistribution\\Download staging files.",
+              "verifyStepIds": ["storage", "windows"]
+            }
+          ]
+        },
+        {
+          "id": "wu_network_blocked",
+          "when": {
+            "stepId": "reach",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "External connectivity failed, or clock skew is breaking TLS connections to Windows Update servers.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Resolve internet reachability and force a clock sync before running Windows Update again.",
+          "proposedActions": [
+            {
+              "actionId": "time_sync",
+              "params": {},
+              "rationale": "Ensures accurate system time so HTTPS downloads from Microsoft validate cleanly.",
+              "verifyStepIds": ["reach", "windows"]
+            }
+          ]
+        },
+        {
+          "id": "wu_pending_reboot",
+          "when": {
+            "stepId": "windows",
+            "outcomes": ["Warning", "Fail"],
+            "matchText": "Pending Reboot|Reboot pending"
+          },
+          "likelyCause": "A pending reboot is holding update transactions open and blocking new Windows Updates.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Reboot the PC first, then re-run Windows Update. If updates still fail, reset update components.",
+          "proposedActions": [
+            {
+              "actionId": "wu_reset",
+              "params": {},
+              "rationale": "Resets wuauserv/bits/cryptsvc and renames SoftwareDistribution & catroot2 (undoable).",
+              "verifyStepIds": ["windows"]
+            }
+          ]
+        },
+        {
+          "id": "wu_outdated_or_corrupt",
+          "when": {
+            "any": [
+              {
+                "stepId": "windows",
+                "outcomes": ["Fail", "Warning"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Fail", "Warning"]
+              }
+            ]
+          },
+          "likelyCause": "Stale update cache, corrupted Windows component store, or damaged system files may be causing update failures.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Repair the component store with DISM, run SFC, and reset Windows Update components if updates continue failing.",
+          "proposedActions": [
+            {
+              "actionId": "wu_reset",
+              "params": {},
+              "rationale": "Stops update services and resets SoftwareDistribution and catroot2 cleanly.",
+              "verifyStepIds": ["windows", "events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store image required by cumulative updates.",
+              "verifyStepIds": ["events", "windows"]
+            },
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Scans and repairs corrupted protected system files.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "clean_wu_cache",
+              "params": {},
+              "rationale": "Removes corrupted partial update downloads.",
+              "verifyStepIds": ["storage"]
+            }
+          ]
+        },
+        {
+          "id": "wu_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "windows",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "reach",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "storage",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "OS update age, connectivity, storage, and event logs show no blocker for Windows Update.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Trigger Windows Update manually in Settings or check WSUS/GPO policies if updates remain blocked.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "gpu_display_problem",
+      "name": "GPU & Display Problem",
+      "category": "Display",
+      "symptom": "Wrong resolution, oversized icons, Microsoft Basic Display Adapter, or graphics crashes.",
+      "description": "Checks PnP problem devices, GPU driver status & display scaling, recent crash/BSOD events, and hardware/BIOS details.",
+      "prerequisites": [
+        "Standard user works for diagnosis; driver installation, SFC, and DISM require Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "drivers",
+          "name": "Display & PnP Drivers",
+          "why": "Detect Microsoft Basic Display Adapter, disabled/problem PnP GPUs, outdated drivers, and resolution issues.",
+          "actionId": "diag_drivers",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "Crash & Display Error Events",
+          "why": "Check recent System/App errors and BSOD/Kernel-Power events tied to driver crashes.",
+          "actionId": "diag_events",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "hardware",
+          "name": "Hardware & GPU Inventory",
+          "why": "Confirm detected GPU model, RAM, BIOS age, and thermal state.",
+          "actionId": "diag_hardware",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "gpu_driver_issue",
+          "when": {
+            "stepId": "drivers",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Graphics adapter is using a generic/outdated driver, is disabled, or has a PnP error affecting resolution.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Run Fix Graphics Drivers to re-enable the adapter and install the matching Intel/AMD/NVIDIA driver.",
+          "proposedActions": [
+            {
+              "actionId": "repair_gpu_drivers",
+              "params": {
+                "UseMicrosoftCatalog": true,
+                "UseWindowsUpdate": true
+              },
+              "rationale": "Re-enables display adapters and installs drivers from offline/campus sources, Microsoft Update Catalog, or Windows Update.",
+              "verifyStepIds": ["drivers"]
+            }
+          ]
+        },
+        {
+          "id": "gpu_crash_events",
+          "when": {
+            "stepId": "events",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Recent crashes or BSOD events may stem from corrupted system files or unstable graphics drivers.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Run SFC and DISM to repair core Windows files, and refresh the graphics driver if crashes continue.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Repairs corrupted system libraries used by the display subsystem.",
+              "verifyStepIds": ["events", "drivers"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store before running SFC.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "repair_gpu_drivers",
+              "params": {
+                "UseMicrosoftCatalog": true,
+                "UseWindowsUpdate": true
+              },
+              "rationale": "Updates or restores the matching vendor GPU driver.",
+              "verifyStepIds": ["drivers", "events"]
+            }
+          ]
+        },
+        {
+          "id": "gpu_hardware_warning",
+          "when": {
+            "stepId": "hardware",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Outdated BIOS or elevated temperatures may contribute to display glitches or throttling.",
+          "confidence": "Low",
+          "severity": "warn",
+          "recommendedNextStep": "Inspect cooling and confirm display cables/monitors are seated properly.",
+          "proposedActions": [
+            {
+              "actionId": "repair_gpu_drivers",
+              "params": {
+                "UseMicrosoftCatalog": true,
+                "UseWindowsUpdate": true
+              },
+              "rationale": "Ensures a current vendor driver is installed for the GPU.",
+              "verifyStepIds": ["drivers"]
+            }
+          ]
+        },
+        {
+          "id": "gpu_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "drivers",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "hardware",
+                "outcomes": ["Pass", "Unknown"]
+              }
+            ]
+          },
+          "likelyCause": "Display drivers, event logs, and hardware checks look healthy.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Check the monitor input cable, power, or Windows Display Scaling settings if the image still looks wrong.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "printer_not_working",
+      "name": "Printer Not Working",
+      "category": "Peripherals",
+      "symptom": "Jobs stay stuck in the print queue, printer shows offline/error, or spooler fails.",
+      "description": "Inspects printer error states and stuck jobs, checks the Print Spooler service status, and verifies network reachability.",
+      "prerequisites": [
+        "Standard user works for diagnosis; resetting the Print Spooler or network stack requires Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "peripherals",
+          "name": "Printer Status & Queue",
+          "why": "Detect printers in error/offline state and print jobs stuck longer than 1 hour.",
+          "actionId": "diag_peripherals",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "services",
+          "name": "Print Spooler Service",
+          "why": "Confirm the Windows Print Spooler (Spooler) service is running.",
+          "actionId": "internals_services",
+          "mode": "Preview",
+          "params": {
+            "Operation": "List"
+          },
+          "watchServices": ["Spooler"],
+          "skipIf": null
+        },
+        {
+          "id": "reach",
+          "name": "Network Reachability",
+          "why": "Verify the PC can reach the local gateway, DNS, and network for shared/IP printers.",
+          "actionId": "net_reach",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "spooler_not_running",
+          "when": {
+            "stepId": "services",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "The Print Spooler service is stopped or not running, preventing all printing.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Reset and restart the Print Spooler service to clear corrupt queue files and bring printing back online.",
+          "proposedActions": [
+            {
+              "actionId": "reset_spooler",
+              "params": {},
+              "rationale": "Stops Spooler, clears stuck PRINTERS queue files, restarts Spooler, and verifies it is empty.",
+              "verifyStepIds": ["services", "peripherals"]
+            }
+          ]
+        },
+        {
+          "id": "printer_error_or_stuck_jobs",
+          "when": {
+            "stepId": "peripherals",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "One or more printers report an error/offline state or have jobs stuck in the print queue.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Check printer power/paper/toner, then reset the Print Spooler to purge stuck jobs.",
+          "proposedActions": [
+            {
+              "actionId": "reset_spooler",
+              "params": {},
+              "rationale": "Clears stuck jobs from the local PRINTERS folder and restarts the Spooler cleanly.",
+              "verifyStepIds": ["peripherals", "services"]
+            }
+          ]
+        },
+        {
+          "id": "printer_network_issue",
+          "when": {
+            "stepId": "reach",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Network or DNS connectivity is degraded, which can prevent reaching networked or shared printers.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Flush DNS and verify printer IP/port reachability (9100/631/515) in Network Tools.",
+          "proposedActions": [
+            {
+              "actionId": "dns_flush",
+              "params": {},
+              "rationale": "Clears stale hostname resolution for shared print servers.",
+              "verifyStepIds": ["reach"]
+            },
+            {
+              "actionId": "net_reset",
+              "params": {},
+              "rationale": "Resets TCP/IP and Winsock if local networking prevents connecting to IP printers.",
+              "verifyStepIds": ["reach", "peripherals"]
+            }
+          ]
+        },
+        {
+          "id": "printer_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "peripherals",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "services",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "reach",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "Print Spooler, local queue, and network reachability all look healthy.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Test the printer host directly with Reachability (Printer field) or check paper/toner and default printer selection.",
+          "proposedActions": []
+        }
+      ]
+    }
+  ]
+}

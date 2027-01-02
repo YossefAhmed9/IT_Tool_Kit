@@ -1,6 +1,7 @@
 param(
     [string]$Target = '',
-    [int]$Count = 4
+    [int]$Count = 4,
+    [int]$TimeoutMs = 2000
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -18,19 +19,58 @@ try {
         exit 0
     }
     $Count = [Math]::Max(1, [Math]::Min(20, $Count))
+    $TimeoutMs = [Math]::Max(200, [Math]::Min(10000, $TimeoutMs))
 
     $rows = @()
     $times = @()
-    for ($i = 1; $i -le $Count; $i++) {
-        Write-Progress2 -Percent ([int](($i / $Count) * 90)) -Text "Ping $i/$Count to $Target"
-        $r = Test-Connection -ComputerName $Target -Count 1 -ErrorAction SilentlyContinue
-        if ($r) {
-            $ms = [int]$r.ResponseTime
-            $times += $ms
-            $addr = if ($r.IPV4Address) { [string]$r.IPV4Address } else { [string]$r.Address }
-            $rows += [ordered]@{ seq = $i; address = $addr; timeMs = $ms; status = 'Reply' }
-        } else {
-            $rows += [ordered]@{ seq = $i; address = $Target; timeMs = $null; status = 'Timeout' }
+    $pingObj = $null
+    try {
+        try {
+            $pingObj = New-Object System.Net.NetworkInformation.Ping
+        } catch {
+            $pingObj = $null
+        }
+
+        for ($i = 1; $i -le $Count; $i++) {
+            Write-Progress2 -Percent ([int](($i / $Count) * 90)) -Text "Ping $i/$Count to $Target"
+            $reply = $null
+            $usedFallback = ($null -eq $pingObj)
+            if (-not $usedFallback) {
+                try {
+                    $reply = $pingObj.Send($Target, $TimeoutMs)
+                } catch {
+                    $usedFallback = $true
+                }
+            }
+
+            if (-not $usedFallback -and $null -ne $reply) {
+                if ($reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+                    $ms = [int]$reply.RoundtripTime
+                    $times += $ms
+                    $addr = if ($reply.Address) { [string]$reply.Address.ToString() } else { $Target }
+                    $rows += [ordered]@{ seq = $i; address = $addr; timeMs = $ms; status = 'Reply' }
+                } else {
+                    $statusLabel = [string]$reply.Status
+                    if ([string]::IsNullOrWhiteSpace($statusLabel) -or $statusLabel -eq 'TimedOut') {
+                        $statusLabel = 'Timeout'
+                    }
+                    $rows += [ordered]@{ seq = $i; address = $Target; timeMs = $null; status = $statusLabel }
+                }
+            } else {
+                $r = Test-Connection -ComputerName $Target -Count 1 -ErrorAction SilentlyContinue
+                if ($r) {
+                    $ms = [int]$r.ResponseTime
+                    $times += $ms
+                    $addr = if ($r.IPV4Address) { [string]$r.IPV4Address } else { [string]$r.Address }
+                    $rows += [ordered]@{ seq = $i; address = $addr; timeMs = $ms; status = 'Reply' }
+                } else {
+                    $rows += [ordered]@{ seq = $i; address = $Target; timeMs = $null; status = 'Timeout' }
+                }
+            }
+        }
+    } finally {
+        if ($null -ne $pingObj) {
+            try { $pingObj.Dispose() } catch {}
         }
     }
 
@@ -48,7 +88,7 @@ try {
 
     Write-Progress2 -Percent 100 -Text 'Done'
     Write-Result -Id 'net_ping' -Status $st -Summary $summary `
-        -Data @{ target = $Target; sent = $Count; received = $recv; lossPct = $loss; avgMs = $avg; minMs = $min; maxMs = $max; rows = @($rows); tests = @($test) } `
+        -Data @{ target = $Target; sent = $Count; received = $recv; lossPct = $loss; avgMs = $avg; minMs = $min; maxMs = $max; timeoutMs = $TimeoutMs; rows = @($rows); tests = @($test) } `
         -Messages @() -Risk 'safe' -NeedsAdmin $false
 } catch {
     Write-Result -Id 'net_ping' -Status 'error' -Summary 'Ping failed' -Data @{} -Messages @($_.Exception.Message) -Risk 'safe' -NeedsAdmin $false

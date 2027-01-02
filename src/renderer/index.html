@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none';" />
   <title>IT Toolkit</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -93,6 +94,8 @@
           <button class="nav-item" data-screen="internals" title="Internals"><span class="nav-idx">[11]</span><span class="nav-label">Internals</span></button>
           <button class="nav-item" data-screen="storage" title="Storage"><span class="nav-idx">[12]</span><span class="nav-label">Storage</span></button>
           <button class="nav-item" data-screen="settings" title="Settings"><span class="nav-idx">[13]</span><span class="nav-label">Settings</span></button>
+          <button class="nav-item" data-screen="network" title="Network"><span class="nav-idx">[14]</span><span class="nav-label">Network</span></button>
+          <button class="nav-item" data-screen="troubleshoot" title="Troubleshoot"><span class="nav-idx">[15]</span><span class="nav-label">Troubleshoot</span></button>
         </div>
         <button id="btn-sidebar-toggle" class="sidebar-toggle mono" title="Toggle sidebar" aria-label="Toggle sidebar">&lt;&lt; COLLAPSE</button>
       </nav>
@@ -683,6 +686,12 @@
             </div>
           </div>
         </section>
+
+        <!-- 14. NETWORK -->
+        <section id="screen-network" class="screen"></section>
+
+        <!-- 15. TROUBLESHOOT -->
+        <section id="screen-troubleshoot" class="screen"></section>
       </main>
     </div>
 
@@ -696,6 +705,8 @@
     </footer>
   </div>
 
+  <script src="screens/network.js"></script>
+  <script src="screens/troubleshoot.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

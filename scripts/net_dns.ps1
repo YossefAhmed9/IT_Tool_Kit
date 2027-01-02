@@ -1,6 +1,8 @@
 param(
     [string]$Name = 'microsoft.com',
-    [string]$Server = ''
+    [string]$Server = '',
+    [ValidateSet('A', 'AAAA', 'CNAME', 'MX', 'TXT', 'ALL')]
+    [string]$RecordType = 'A'
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -19,32 +21,64 @@ try {
     $configured = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Where-Object { $_.ServerAddresses } | ForEach-Object { $_.ServerAddresses } | Select-Object -Unique)
 
-    Write-Progress2 -Percent 30 -Text "Resolving $Name"
-    $p = @{ Name = $Name; Type = 'A'; DnsOnly = $true; ErrorAction = 'Stop' }
-    if (-not [string]::IsNullOrWhiteSpace($Server)) { $p['Server'] = $Server }
+    $queryTypes = if ($RecordType -eq 'ALL') { @('A', 'AAAA', 'CNAME', 'MX', 'TXT') } else { @($RecordType) }
+    $rows = @()
+    $seenKeys = @{}
+    $typeErrors = @()
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    try {
-        $recs = @(Resolve-DnsName @p)
-        $sw.Stop()
-        $ms = [Math]::Round($sw.Elapsed.TotalMilliseconds, 0)
-        $rows = @($recs | Where-Object { @('A', 'AAAA', 'CNAME') -contains [string]$_.Type } | ForEach-Object {
-            $val = if ($_.IPAddress) { [string]$_.IPAddress } elseif ($_.NameHost) { [string]$_.NameHost } else { '' }
-            [ordered]@{ name = [string]$_.Name; type = [string]$_.Type; value = $val; ttl = [int]$_.TTL }
-        })
-        $st = if ($rows.Count -eq 0) { 'warn' } elseif ($ms -gt 500) { 'warn' } else { 'ok' }
-        $via = if ($Server) { $Server } else { 'system DNS' }
-        $summary = "$Name resolved via $via in ${ms} ms ($($rows.Count) record(s))"
-        $test = [ordered]@{ id = 'net_dns_lookup'; category = 'Network'; name = 'DNS Lookup'; status = $st; summary = $summary; data = @{}; messages = @() }
-        Write-Result -Id 'net_dns' -Status $st -Summary $summary `
-            -Data @{ name = $Name; server = $Server; ms = $ms; configuredServers = @($configured); rows = @($rows); tests = @($test) } `
-            -Messages @() -Risk 'safe' -NeedsAdmin $false
-    } catch {
-        $summary = "DNS lookup for $Name failed"
+    $idx = 0
+    foreach ($qt in $queryTypes) {
+        $idx++
+        $pct = [int][Math]::Round(($idx / [Math]::Max(1, $queryTypes.Count)) * 85)
+        Write-Progress2 -Percent $pct -Text "Resolving $Name ($qt)"
+        $p = @{ Name = $Name; Type = $qt; DnsOnly = $true; ErrorAction = 'Stop' }
+        if (-not [string]::IsNullOrWhiteSpace($Server)) { $p['Server'] = $Server }
+
+        try {
+            $recs = @(Resolve-DnsName @p)
+            foreach ($rec in $recs) {
+                $rType = [string]$rec.Type
+                if (@('A', 'AAAA', 'CNAME', 'MX', 'TXT') -notcontains $rType) { continue }
+                $val = ''
+                if ($rType -eq 'A' -or $rType -eq 'AAAA') {
+                    $val = if ($rec.IPAddress) { [string]$rec.IPAddress } else { '' }
+                } elseif ($rType -eq 'CNAME') {
+                    $val = if ($rec.NameHost) { [string]$rec.NameHost } else { '' }
+                } elseif ($rType -eq 'MX') {
+                    $val = "$($rec.Preference) $($rec.NameExchange)".Trim()
+                } elseif ($rType -eq 'TXT') {
+                    $val = if ($null -ne $rec.Strings) { ($rec.Strings -join ' ') } else { '' }
+                }
+                if ([string]::IsNullOrWhiteSpace($val)) { continue }
+                $dedupKey = "$($rec.Name)|$rType|$val"
+                if ($seenKeys.ContainsKey($dedupKey)) { continue }
+                $seenKeys[$dedupKey] = $true
+                $rows += [ordered]@{ name = [string]$rec.Name; type = $rType; value = $val; ttl = [int]$rec.TTL }
+            }
+        } catch {
+            $typeErrors += "${qt}: $($_.Exception.Message)"
+        }
+    }
+    $sw.Stop()
+    $ms = [Math]::Round($sw.Elapsed.TotalMilliseconds, 0)
+
+    Write-Progress2 -Percent 100 -Text 'Done'
+    if ($rows.Count -eq 0 -and $typeErrors.Count -ge $queryTypes.Count) {
+        $summary = "DNS lookup for $Name ($RecordType) failed"
         $test = [ordered]@{ id = 'net_dns_lookup'; category = 'Network'; name = 'DNS Lookup'; status = 'fail'; summary = $summary; data = @{}; messages = @() }
         Write-Result -Id 'net_dns' -Status 'fail' -Summary $summary `
-            -Data @{ name = $Name; server = $Server; configuredServers = @($configured); rows = @(); tests = @($test) } `
-            -Messages @($_.Exception.Message) -Risk 'safe' -NeedsAdmin $false
+            -Data @{ name = $Name; server = $Server; recordType = $RecordType; ms = $ms; configuredServers = @($configured); rows = @(); tests = @($test) } `
+            -Messages @($typeErrors) -Risk 'safe' -NeedsAdmin $false
+    } else {
+        $st = if ($rows.Count -eq 0) { 'warn' } elseif ($ms -gt 500) { 'warn' } else { 'ok' }
+        $via = if ($Server) { $Server } else { 'system DNS' }
+        $summary = "$Name ($RecordType) resolved via $via in ${ms} ms ($($rows.Count) record(s))"
+        $test = [ordered]@{ id = 'net_dns_lookup'; category = 'Network'; name = 'DNS Lookup'; status = $st; summary = $summary; data = @{}; messages = @() }
+        $msgs = if ($rows.Count -eq 0 -and $typeErrors.Count -gt 0) { @($typeErrors) } else { @() }
+        Write-Result -Id 'net_dns' -Status $st -Summary $summary `
+            -Data @{ name = $Name; server = $Server; recordType = $RecordType; ms = $ms; configuredServers = @($configured); rows = @($rows); tests = @($test) } `
+            -Messages $msgs -Risk 'safe' -NeedsAdmin $false
     }
 } catch {
     Write-Result -Id 'net_dns' -Status 'error' -Summary 'DNS tool failed' -Data @{} -Messages @($_.Exception.Message) -Risk 'safe' -NeedsAdmin $false

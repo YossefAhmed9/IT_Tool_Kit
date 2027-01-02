@@ -824,6 +824,160 @@
       ],
       "estimatedSeconds": 8,
       "tags": ["storage", "vss", "shadow copy", "restore", "recover", "snapshot", "deleted files"]
+    },
+    {
+      "id": "net_ping",
+      "name": "Ping Host",
+      "description": "Send ICMP echo requests to a target hostname or IP (defaults to active gateway) and measure latency and packet loss.",
+      "category": "network",
+      "script": "net_ping.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Target", "type": "string", "default": "", "label": "Target host or IP" },
+        { "name": "Count", "type": "number", "default": 4, "label": "Packet count" },
+        { "name": "TimeoutMs", "type": "number", "default": 2000, "label": "Timeout (ms)" }
+      ],
+      "estimatedSeconds": 6,
+      "tags": ["network", "ping", "icmp", "latency", "packet loss", "gateway"]
+    },
+    {
+      "id": "net_dns",
+      "name": "DNS Lookup",
+      "description": "Resolve A, AAAA, CNAME, MX, TXT, or ALL DNS records using the system or a specified DNS server.",
+      "category": "network",
+      "script": "net_dns.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Name", "type": "string", "default": "microsoft.com", "label": "Hostname" },
+        { "name": "Server", "type": "string", "default": "", "label": "DNS server (optional)" },
+        { "name": "RecordType", "type": "string", "default": "A", "label": "Record type" }
+      ],
+      "estimatedSeconds": 5,
+      "tags": ["network", "dns", "nslookup", "resolve", "records"]
+    },
+    {
+      "id": "net_port",
+      "name": "TCP Port Check",
+      "description": "Test whether a remote TCP port is Open, Closed, or Filtered/Timeout within the configured timeout.",
+      "category": "network",
+      "script": "net_port.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Target", "type": "string", "default": "www.microsoft.com", "label": "Target host or IP" },
+        { "name": "Port", "type": "number", "default": 443, "label": "TCP port" },
+        { "name": "TimeoutMs", "type": "number", "default": 2000, "label": "Timeout (ms)" }
+      ],
+      "estimatedSeconds": 4,
+      "tags": ["network", "port", "tcp", "firewall", "connectivity"]
+    },
+    {
+      "id": "net_reach",
+      "name": "Reachability Check",
+      "description": "Check default gateway, DNS, internet connectivity, and optional campus file server or printer reachability.",
+      "category": "network",
+      "script": "net_reach.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Server", "type": "string", "default": "", "label": "File server (optional)" },
+        { "name": "Printer", "type": "string", "default": "", "label": "Printer host/IP (optional)" }
+      ],
+      "estimatedSeconds": 8,
+      "tags": ["network", "reachability", "gateway", "internet", "server", "printer"]
+    },
+    {
+      "id": "net_trace",
+      "name": "Trace Route",
+      "description": "Trace IPv4 network hops to a destination host using non-resolving tracert.",
+      "category": "network",
+      "script": "net_trace.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Target", "type": "string", "default": "8.8.8.8", "label": "Target host or IP" },
+        { "name": "MaxHops", "type": "number", "default": 15, "label": "Max hops" },
+        { "name": "TimeoutMs", "type": "number", "default": 800, "label": "Hop timeout (ms)" }
+      ],
+      "estimatedSeconds": 15,
+      "tags": ["network", "tracert", "traceroute", "hops", "routing", "latency"]
+    },
+    {
+      "id": "net_wifi_profiles",
+      "name": "Wi-Fi Profiles & Signal",
+      "description": "List saved wireless profiles and active WLAN connection details (strictly never reads or exposes Wi-Fi keys).",
+      "category": "network",
+      "script": "net_wifi_profiles.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [],
+      "estimatedSeconds": 4,
+      "tags": ["network", "wifi", "wlan", "ssid", "signal", "profiles"]
+    },
+    {
+      "id": "net_adapters_ip",
+      "name": "Adapters & IP Config",
+      "description": "Inspect network adapters, IPv4 addresses, subnet masks, gateways, DNS servers, and active routes.",
+      "category": "network",
+      "script": "net_adapters_ip.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [],
+      "estimatedSeconds": 4,
+      "tags": ["network", "adapter", "ip", "ipconfig", "dhcp", "apipa", "routes"]
+    },
+    {
+      "id": "net_connections",
+      "name": "Active Connections",
+      "description": "List active TCP connections and UDP endpoints mapped to owning process names with optional state filter.",
+      "category": "network",
+      "script": "net_connections.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "StateFilter", "type": "string", "default": "All", "label": "State filter (All/Listening/Established)" },
+        { "name": "Limit", "type": "number", "default": 250, "label": "Max rows" }
+      ],
+      "estimatedSeconds": 4,
+      "tags": ["network", "netstat", "connections", "listening", "established", "tcp", "udp"]
+    },
+    {
+      "id": "net_subnet_scan",
+      "name": "Authorized Subnet Scan",
+      "description": "Discover live hosts on an authorized local IPv4 subnet (/24 or smaller). Requires explicit authorization flag.",
+      "category": "network",
+      "script": "net_subnet_scan.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "SubnetCidr", "type": "string", "default": "", "label": "Subnet CIDR (e.g. 192.168.1.0/24)" },
+        { "name": "Authorized", "type": "boolean", "default": false, "switch": true, "label": "Authorized local subnet scan" },
+        { "name": "TimeoutMs", "type": "number", "default": 400, "label": "Timeout (ms)" },
+        { "name": "MaxConcurrency", "type": "number", "default": 16, "label": "Max concurrency" },
+        { "name": "MaxSeconds", "type": "number", "default": 20, "label": "Max duration (sec)" }
+      ],
+      "estimatedSeconds": 20,
+      "tags": ["network", "subnet", "scan", "discovery", "hosts", "ping sweep"]
     }
   ]
 }

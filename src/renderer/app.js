@@ -16,7 +16,7 @@ const AI_PROFILES = [
   { id: 'cv', name: 'Computer Vision', preset: 'ai_lab_standard', env: 'cv', desc: 'OpenCV, Pillow, albumentations, PyTorch & torchvision (CPU).' },
 ];
 
-const SCREEN_ORDER = ['dashboard', 'install', 'apps', 'diagnose', 'repair', 'disk_cleanup', 'cleanup', 'ai_lab', 'reports', 'logs', 'internals', 'storage', 'settings'];
+const SCREEN_ORDER = ['dashboard', 'install', 'apps', 'diagnose', 'repair', 'disk_cleanup', 'cleanup', 'ai_lab', 'reports', 'logs', 'internals', 'storage', 'settings', 'network', 'troubleshoot'];
 
 const state = {
   settings: null,
@@ -207,6 +207,8 @@ function switchScreen(name) {
   if (name === 'ai_lab') loadAiTab(state.activeAiTab);
   if (name === 'internals') loadInternalsTab(state.activeInternalsTab);
   if (name === 'storage') loadStorageTab(state.activeStorageTab);
+  if (name === 'network') window.ITToolkitScreens?.network?.onShow?.(screenCtx);
+  if (name === 'troubleshoot') window.ITToolkitScreens?.troubleshoot?.onShow?.(screenCtx);
   if (name === 'logs' && state.logView === 'audit') loadAuditLog();
 }
 
@@ -3871,8 +3873,30 @@ function bindEvents() {
   $('boot-screen').onclick = hideBoot;
 }
 
+const screenCtx = {
+  state,
+  $,
+  escapeHtml,
+  asciiBar,
+  barTone,
+  formatDateYmd,
+  formatBytesShort,
+  linkifyText,
+  showToast,
+  setBusy,
+  confirmAction,
+  openFormModal,
+  switchScreen,
+  copyCmdToClipboard,
+  refreshUndoIds: async () => {
+    state.undoIds = await window.ittoolkit.actions.getUndoIds();
+  },
+};
+
 async function init() {
   bindEvents();
+  window.ITToolkitScreens?.network?.mount?.(screenCtx);
+  window.ITToolkitScreens?.troubleshoot?.mount?.(screenCtx);
   const [info, settings, initialLogs, logPath] = await Promise.all([
     window.ittoolkit.system.getInfo(),
     window.ittoolkit.settings.get(),
@@ -3893,6 +3917,15 @@ async function init() {
   window.ittoolkit.installer.onUpdate((u) => {
     state.installQueueState[u.appId] = { percent: u.percent, status: u.status, text: u.text };
     renderSelectedQueue();
+  });
+  window.ittoolkit.scripts.onProgress((data) => {
+    window.ITToolkitScreens?.[state.activeScreen]?.onProgress?.(data);
+    if (data && data.source === 'network_bundle' && state.activeScreen !== 'network') {
+      window.ITToolkitScreens?.network?.onProgress?.(data);
+    }
+    if (data && data.source === 'troubleshoot' && state.activeScreen !== 'troubleshoot') {
+      window.ITToolkitScreens?.troubleshoot?.onProgress?.(data);
+    }
   });
 
   if (info.isReadOnlyUsb) $('readonly-badge').classList.remove('hidden');
