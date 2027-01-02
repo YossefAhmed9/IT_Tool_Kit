@@ -15,7 +15,7 @@ body:
     id: solution
     attributes:
       label: Proposed Solution
-      description: Describe how the feature should work (remember IT Toolkit favors zero runtime npm deps and PowerShell 5.1 scripts).
+      description: Describe how the feature should work (remember IT Toolkit favors minimal runtime npm deps and PowerShell 5.1 scripts).
     validations:
       required: true
   - type: dropdown
@@ -36,8 +36,17 @@ body:
         - "[11] Internals"
         - "[12] Storage"
         - "[13] Settings"
+        - "[14] Network"
+        - "[15] Troubleshoot"
+        - "[16] Updates"
+        - "[17] Hardware"
+        - "[18] Provision"
+        - "[19] Assets"
+        - "[20] Recovery"
+        - "[21] Fleet"
+        - "[22] Adv Diag"
         - Headless CLI
-        - New Screen (e.g. Network Toolbox)
+        - New Screen
         - Documentation / Localization
     validations:
       required: true

@@ -8,6 +8,9 @@
 | **Roadmap Reference** | **ITK-001** in [`IT_Toolkit_Execution_Roadmap.md`](../IT_Toolkit_Execution_Roadmap.md) |
 | **Scope** | Electron main/preload/renderer, screens, PowerShell & Python scripts, manifests/catalogs, IPC surface, tests, integrity/build/CI pipeline, and M0–M10 feature readiness matrix |
 
+> **Current State Note:** This document preserves the historical `bc02bd9` (ITK-001) baseline audit verbatim.
+> For current post-M0–M10, JARVIS MeshCentral 1.1.57 Fleet Console, Domain Problem Solver, and CPU & GPU BIOS state (**22 screens**, **74 actions**, **156 wrapped IPC handlers**, **27 preload namespaces**, **129 integrity-tracked files**), see [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`FEATURES.md`](../FEATURES.md), [`SECURITY.md`](../SECURITY.md), and [`TROUBLESHOOTING_SECURITY_RECOVERY.md`](TROUBLESHOOTING_SECURITY_RECOVERY.md).
+
 > **Purpose:** Establish a verified, factual baseline of the repository before starting M0 hardening, M1 Network Toolbox, and M2 Guided Troubleshooting work. Every count and symbol below is measured directly from the repository at commit `bc02bd9`.
 >
 > **Known Documentation Drift:** `ARCHITECTURE.md` still cites `50 actions`, `80 .ps1` scripts, and `98 tracked files`. At commit `bc02bd9` (which added `domain_fix_toolkit` / `scripts/repair_domain_methods.ps1`), the actual baseline counts are **51 actions**, **81 `.ps1` scripts**, and **99 integrity-tracked files**.

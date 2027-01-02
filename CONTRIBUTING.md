@@ -12,22 +12,12 @@ and [Security Policy](SECURITY.md).
 
 You do not need to write complex C# or Electron internals to make a big impact:
 
-- **Wire the Network Toolbox UI (great first feature):** Six standalone utility
-  scripts already exist in `scripts/` (`net_dns.ps1`, `net_ping.ps1`,
-  `net_port.ps1`, `net_reach.ps1`, `net_trace.ps1`, `net_wifi_profiles.ps1`)
-  and are ready to be wired into a dedicated UI screen or tab and registered in
-  `catalog/actions.json`.
-- **Add verified apps & presets:** Expand `catalog/apps.json` and
-  `catalog/presets.json` with real `winget` IDs, registry detection globs, and
-  executable paths.
-- **Add diagnostics, cleanups, or repairs:** Write new PowerShell 5.1 scripts
-  following the unified `-Mode Preview|Apply|Undo` contract.
-- **Test on Windows 10 & Windows 11 labs:** Report bugs across domain-joined
-  PCs, standard-user sessions, read-only USB drives, and offline environments.
-- **Improve UI polish & accessibility:** Enhance keyboard navigation, contrast
-  in Dark Phosphor / Paper Light themes, and layout responsiveness.
-- **Documentation & localization prep:** Improve guides, add screenshots, or
-  help plan future Arabic/RTL and internationalization support.
+- **Field test on Windows 10/11 labs & UEFI/Secure Boot WinPE:** Validate provisioning profiles, driver pack export/import, UEFI/Secure Boot WinPE USB creation, and dual-account standard-user vs admin flows on isolated hardware.
+- **Verify JARVIS MeshCentral 1.1.57 live labs:** Help validate certificate fingerprint capture, 2FA + ephemeral token lifecycle, live JSON schemas, and Level B/C/D dry-run/test-lab executions (see [`docs/MESHCTRL_1_1_57_COMPAT.md`](docs/MESHCTRL_1_1_57_COMPAT.md)).
+- **Expand verified catalogs & workflows:** Add real `winget` IDs, registry detection globs, and executable paths to `catalog/apps.json` and `catalog/presets.json`, new baselines in `catalog/baselines.json`, or deterministic workflows in `catalog/workflows.json`.
+- **Add diagnostics, cleanups, or repairs:** Write new PowerShell 5.1 scripts following the unified `-Mode Preview|Apply|Undo` contract.
+- **Improve UI polish & accessibility:** Enhance keyboard navigation, contrast in Dark Phosphor / Paper Light themes, and layout responsiveness across all 22 screens.
+- **Documentation, screenshots & localization prep:** Improve guides, add screenshots/walkthroughs, help with reproducible code signing, or prepare Arabic/RTL and internationalization support.
 
 Check open issues labeled `good first issue` or `help wanted` on
 [GitHub Issues](https://github.com/YossefAhmed9/IT_Tool_Kit/issues).
@@ -58,7 +48,7 @@ npm start
 | --- | --- |
 | `npm start` | Launch IT Toolkit from source (Electron 35) |
 | `npm run test:unit` | Run fast pure unit tests (`engine.test.js`, `health_score.test.js`) |
-| `npm test` | Run all 70 Node.js unit & integration tests (`--test-concurrency=2`) |
+| `npm test` | Run all **21** Node.js unit & integration test suites (`--test-concurrency=2`) |
 | `npm run integrity` | Regenerate `integrity.json` SHA-256 hashes for `scripts/` and `catalog/` |
 | `npm run build` | Regenerate `integrity.json` and build portable `dist/ITToolkit.exe` |
 
@@ -68,22 +58,11 @@ npm start
 
 Please keep these core project principles intact:
 
-1. **Zero runtime npm dependencies:** `electron` and `electron-builder` are the
-   only two `devDependencies`. Use Node.js built-ins and Electron APIs instead
-   of adding packages.
-2. **Framework-free renderer:** `src/renderer/` uses plain HTML5, CSS3 custom
-   properties, and vanilla ES2022+ JavaScript. Do not introduce React, Vue,
-   Tailwind, or bundler build steps. Use existing CSS theme tokens (no
-   hard-coded hex colors outside theme definitions).
-3. **Manifest-driven actions:** Register user-facing actions in
-   `catalog/actions.json` instead of hard-coding UI cards.
-4. **Windows PowerShell 5.1 compatibility:** All `.ps1` scripts must parse and
-   run on inbox `powershell.exe` (5.1) — avoid PowerShell 7-only syntax (such
-   as `??`, `?.`, ternary `?:`, or `ForEach-Object -Parallel`).
-5. **Preserve LF line endings:** All 98 tracked files under `scripts/` and
-   `catalog/` use LF (`\n`) endings so SHA-256 hashes in `integrity.json` match
-   across developer machines and CI. `.gitattributes` enforces this
-   automatically — do not bypass it.
+1. **Minimal runtime npm dependencies:** `package.json` ships only **2 runtime `dependencies`** (`ws` and `minimist`, unpacked via `asarUnpack` solely for vendored MeshCentral `meshctrl.js` 1.1.57) plus `electron` and `electron-builder` as `devDependencies`. Use Node.js built-ins and Electron APIs — do not add new runtime npm dependencies without maintainer discussion/approval.
+2. **Framework-free renderer:** `src/renderer/` uses plain HTML5, CSS3 custom properties, and vanilla ES2022+ JavaScript (with modular classic-IIFE screen plugins under `src/renderer/screens/`). Do not introduce React, Vue, Tailwind, or bundler build steps. Use existing CSS theme tokens (no hard-coded hex colors outside theme definitions) and avoid inline `on*=` event attributes (CSP-safe).
+3. **Modular, manifest-driven architecture:** Domain engines live in `src/main/engine/` (plus `src/main/engine/fleet/` for JARVIS MeshCtrl 1.1.57), IPC validation lives in `src/main/ipc/validators.js`, and modular UI screens live in `src/renderer/screens/`. Register user-facing actions and metadata in `catalog/` (`actions.json`, `workflows.json`, `baselines.json`, `provisioning_profiles.json`, `health_score_v2.json`, `integrations.json`) instead of hard-coding UI cards.
+4. **Windows PowerShell 5.1 compatibility:** All `.ps1` scripts must parse and run on inbox `powershell.exe` (5.1) — avoid PowerShell 7-only syntax (such as `??`, `?.`, ternary `?:`, or `ForEach-Object -Parallel`).
+5. **Preserve LF line endings:** All **129 tracked files** under `scripts/` and `catalog/` use LF (`\n`) endings so SHA-256 hashes in `integrity.json` match across developer machines and CI. `.gitattributes` enforces this automatically — do not bypass it.
 
 ---
 

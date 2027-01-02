@@ -7,6 +7,9 @@
 | **Roadmap Reference** | **ITK-002** in [`IT_Toolkit_Execution_Roadmap.md`](../IT_Toolkit_Execution_Roadmap.md) |
 | **Manifest Source** | `catalog/actions.json` (51 baseline actions + 9 planned M1 Network Toolbox actions) |
 
+> **Current State Note:** This document preserves the historical `bc02bd9` (ITK-002) baseline privilege audit verbatim.
+> For current post-M0–M10, JARVIS MeshCentral 1.1.57 Fleet Console, Domain Problem Solver, and CPU & GPU BIOS state (**22 screens**, **74 actions**, **156 wrapped IPC handlers**, **27 preload namespaces**, **129 integrity-tracked files**), see [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`FEATURES.md`](../FEATURES.md), [`SECURITY.md`](../SECURITY.md), and [`TROUBLESHOOTING_SECURITY_RECOVERY.md`](TROUBLESHOOTING_SECURITY_RECOVERY.md).
+
 > **Scope:** Documents the real startup/elevation lifecycle, every baseline action's privilege contract and exact standard-user vs administrator behavior, every privileged/high-risk IPC channel, and a repeatable manual verification checklist.
 
 ---

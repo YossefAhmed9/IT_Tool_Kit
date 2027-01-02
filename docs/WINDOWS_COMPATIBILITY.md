@@ -37,13 +37,14 @@ See [`tools/generate_release_manifest.js`](../tools/generate_release_manifest.js
 - Scripts are invoked explicitly as `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <script>`.
 - If Group Policy blocks PowerShell script execution completely, the UI shows the **`SCRIPTS BLOCKED BY POLICY`** banner and disables script-backed actions.
 - **Developer tip:** When `npm.ps1` is blocked by execution policy, run `npm.cmd` (e.g., `npm.cmd test`, `npm.cmd run build`).
-- **Node.js requirement (source builds only):** Node.js 20+ (CI uses Node.js 22); packaged `ITToolkit.exe` embeds its own runtime with zero runtime npm dependencies.
+- **Node.js requirement (source builds only):** Node.js 20+ (CI uses Node.js 22); packaged `ITToolkit.exe` embeds its own runtime with only **2 minimal runtime npm dependencies** (`ws`, `minimist`, unpacked via `asarUnpack` for optional MeshCentral `meshctrl.js` 1.1.57).
 
 ---
 
 ## 4. UEFI, Secure Boot & Hardware Notes
 
-- **UEFI & Secure Boot:** IT Toolkit runs in user space and does not modify firmware variables, bootloaders, or Secure Boot keys.
+- **UEFI & Secure Boot:** IT Toolkit does not modify Secure Boot keys or bootloaders.
+- **CPU & GPU BIOS / Firmware Manager (`[16] Updates` -> `CPU & GPU BIOS`):** `pkg_bios_firmware.ps1` inspects CPU microcode, motherboard UEFI/BIOS, and GPU VBIOS versions; checks Windows Update firmware updates (offline-aware); verifies local packages via SHA-256 and Authenticode (blocking UNC/traversal/script extensions); backs up GPU VBIOS (`.rom`/`.bin`) to `backups/bios/`; launches vendor CPU updaters or allowlisted GPU flashers (`nvflash`, `nvflash64`, `amdvbflash`, `atiflash`); and optionally reboots to UEFI setup — gated by AC power, BitLocker preflight, and explicit `ConfirmDangerous` confirmation.
 - **BitLocker & Firmware/Driver Updates:** Suspending BitLocker before BIOS/UEFI or firmware updates requires Administrator privileges (`storage_bitlocker`). IT Toolkit **never** bypasses or weakens BitLocker encryption.
 - **Unsigned / Third-Party Drivers:** Windows 10/11 x64 with Secure Boot enforces kernel-mode driver signing. `repair_gpu_drivers.ps1` and `drv_manage.ps1` rely on `pnputil` and signed vendor/Microsoft Update Catalog packages.
 - **Hardware Telemetry:** Thermal zone readings (`diag_hardware.ps1`) and SMART reliability counters (`diag_storage.ps1`, `storage_disks_smart.ps1`) depend on OEM firmware/WMI support and elevation.
