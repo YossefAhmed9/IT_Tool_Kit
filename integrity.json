@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-02T19:02:44.382Z",
+  "generatedAt": "2027-01-02T19:37:46.530Z",
   "files": {
-    "catalog/actions.json": "51a5720bf9c7940033ca924fe243a65e781f9b6f6de074c04a82bd8cfc0b47c7",
+    "catalog/actions.json": "f74fae6c8766949abfc2756950f9df26741b2f81082f550f3ad61a3346103a55",
     "catalog/apps.json": "a0c69688bc0c94f865ef09917bdb8053e90fb52835f35af2812f2930a5bee4dc",
     "catalog/baselines.json": "5f58a4bf717c2d85a60aa5e2a7cea67f73e3ff2b76ec06d0cf8c4ab02e8cb12c",
     "catalog/cleanup_allowed_items.json": "f6f69ba82231de14399fc78accfc2ac78915c6b03f6051c24d5cabc10ece24e4",
@@ -97,6 +97,7 @@
     "scripts/net_subnet_scan.ps1": "c23149ca517009e8cd96d408e35470b419e6543f3d47d28d74039b9cf991afd3",
     "scripts/net_trace.ps1": "58a582ecfdb3d362c69b79b34b96712d9d465c7c090d05d85bb3f2533ce1939c",
     "scripts/net_wifi_profiles.ps1": "ede6e17cbfba9b81e83159a26a50b1afefee6f9c5f56e65c1e17805defcf4643",
+    "scripts/pkg_bios_firmware.ps1": "ec756203b9e9f05ee2e5a7b31cb852037398ad602f50d67e7b14b5263b9d3e66",
     "scripts/pkg_schedule.ps1": "c6efed190f281ff4af592413730c8df6ce3cc381fddade314a413fee78e399af",
     "scripts/pkg_winget.ps1": "661eca8d333fb484dcc9b9ee4723877ea647c26184f1dea2caff0123a992e973",
     "scripts/prn_manage.ps1": "aec0524c1c764d2453c9216aa30e2a03de0be8617d10ef6c4be00ee14f93d242",

@@ -147,6 +147,11 @@ contextBridge.exposeInMainWorld('ittoolkit', {
     getCache: () => ipcRenderer.invoke('packages:getCache'),
     getSchedule: (taskName) => ipcRenderer.invoke('packages:getSchedule', taskName),
     setSchedule: (cfg) => ipcRenderer.invoke('packages:setSchedule', cfg),
+    inspectBios: () => ipcRenderer.invoke('packages:inspectBios'),
+    checkFirmwareUpdates: (opts) => ipcRenderer.invoke('packages:checkFirmwareUpdates', opts),
+    inspectBiosPackage: (packagePath) => ipcRenderer.invoke('packages:inspectBiosPackage', packagePath),
+    runBiosAction: (req) => ipcRenderer.invoke('packages:runBiosAction', req),
+    pickBiosFile: (kind) => ipcRenderer.invoke('packages:pickBiosFile', kind),
   },
   hardware: {
     listDrivers: (filter) => ipcRenderer.invoke('hardware:listDrivers', filter),

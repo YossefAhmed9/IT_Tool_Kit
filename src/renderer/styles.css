@@ -2840,3 +2840,85 @@ body.theme-light .fleet-state-failed {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── Updates Tab: CPU & GPU BIOS / Firmware ─────────────────────────────── */
+.pkg-bios-preflight {
+  margin-top: 10px;
+}
+
+.pkg-bios-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.pkg-bios-card {
+  min-width: 0;
+}
+
+.pkg-bios-section-title {
+  margin: 14px 0 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.pkg-bios-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pkg-bios-gpu-item {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.pkg-bios-subbox {
+  margin-bottom: 8px;
+}
+
+.pkg-bios-path-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pkg-bios-path-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pkg-bios-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pkg-bios-verify-box {
+  margin-top: 10px;
+}
+
+.pkg-bios-sha {
+  font-size: 11px;
+  word-break: break-all;
+  user-select: text;
+}
+
+.pkg-bios-warn-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+  .pkg-bios-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

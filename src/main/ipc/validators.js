@@ -1059,6 +1059,84 @@ function validateWebUiTarget(req) {
   return { nodeId, section };
 }
 
+const ALLOWED_BIOS_OPERATIONS = new Set([
+  'Inspect',
+  'CheckWindowsUpdates',
+  'InspectPackage',
+  'LaunchCpuBiosUpdater',
+  'RebootToUefi',
+  'BackupGpuVbios',
+  'LaunchGpuBiosUpdater',
+  'OpenWindowsUpdate',
+]);
+const ALLOWED_BIOS_MODES = new Set(['Preview', 'Apply']);
+const SAFE_GPU_FLASHER_RE = /^(nvflash64?|amdvbflash|atiflash)\.exe$/i;
+
+function validateBiosFilePath(rawPath, label = 'path', { allowEmpty = false } = {}) {
+  if (rawPath === undefined || rawPath === null || rawPath === '') {
+    if (allowEmpty) return '';
+    throw new Error(`${label} is required`);
+  }
+  if (typeof rawPath !== 'string' || CONTROL_CHAR_RE.test(rawPath) || rawPath.length > 500) {
+    throw new Error(`Invalid ${label}`);
+  }
+  const trimmed = rawPath.trim();
+  if (!trimmed) {
+    if (allowEmpty) return '';
+    throw new Error(`${label} is required`);
+  }
+  if (isUncPath(trimmed)) {
+    throw new Error(`${label} must not be a UNC path`);
+  }
+  if (TRAVERSAL_SEGMENT_RE.test(trimmed)) {
+    throw new Error(`${label} must not contain path traversal segments`);
+  }
+  return trimmed;
+}
+
+function validateBiosActionReq(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('BIOS action request must be a plain object');
+  }
+  const operation = typeof req.operation === 'string' ? req.operation.trim() : '';
+  if (!ALLOWED_BIOS_OPERATIONS.has(operation)) {
+    throw new Error(`Unsupported BIOS operation: ${String(req.operation)}`);
+  }
+  let mode = 'Preview';
+  if (req.mode !== undefined && req.mode !== null && req.mode !== '') {
+    if (typeof req.mode !== 'string' || !ALLOWED_BIOS_MODES.has(req.mode)) {
+      throw new Error(`Invalid BIOS mode: ${String(req.mode)}`);
+    }
+    mode = req.mode;
+  }
+  const gpuIndex = (req.gpuIndex === undefined || req.gpuIndex === null)
+    ? 0
+    : validatePositiveInt(req.gpuIndex, 0, 15);
+  const confirmDangerous = req.confirmDangerous === undefined
+    ? false
+    : validateBoolean(req.confirmDangerous, 'confirmDangerous');
+
+  const packagePath = validateBiosFilePath(req.packagePath, 'packagePath', {
+    allowEmpty: operation !== 'LaunchCpuBiosUpdater' && operation !== 'LaunchGpuBiosUpdater' && operation !== 'InspectPackage',
+  });
+  const flasherPath = validateBiosFilePath(req.flasherPath, 'flasherPath', { allowEmpty: true });
+  if (flasherPath) {
+    const baseName = path.win32.basename(flasherPath);
+    if (!SAFE_GPU_FLASHER_RE.test(baseName)) {
+      throw new Error(`Disallowed GPU flasher executable: ${baseName}`);
+    }
+  }
+
+  return {
+    operation,
+    mode,
+    packagePath,
+    flasherPath,
+    gpuIndex,
+    confirmDangerous,
+  };
+}
+
 module.exports = {
   createSenderValidator,
   wrapIpcHandler,
@@ -1094,4 +1172,8 @@ module.exports = {
   validateMaintenanceRecord,
   validateProvisioningRequest,
   validateWinPeUsbRequest,
+  ALLOWED_BIOS_OPERATIONS,
+  SAFE_GPU_FLASHER_RE,
+  validateBiosFilePath,
+  validateBiosActionReq,
 };

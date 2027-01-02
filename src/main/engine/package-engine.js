@@ -19,8 +19,37 @@ const ALLOWED_OPERATIONS = new Set(['Install', 'Upgrade', 'Uninstall', 'Rollback
 const ALLOWED_MODES = new Set(['Preview', 'Apply', 'Undo']);
 const ALLOWED_SCHEDULE_OPS = new Set(['Status', 'Enable', 'Disable']);
 const ALLOWED_SCHEDULES = new Set(['Daily', 'Weekly']);
+const ALLOWED_BIOS_OPERATIONS = new Set([
+  'Inspect',
+  'CheckWindowsUpdates',
+  'InspectPackage',
+  'LaunchCpuBiosUpdater',
+  'RebootToUefi',
+  'BackupGpuVbios',
+  'LaunchGpuBiosUpdater',
+  'OpenWindowsUpdate',
+]);
+const DANGEROUS_BIOS_OPERATIONS = new Set([
+  'LaunchCpuBiosUpdater',
+  'RebootToUefi',
+  'LaunchGpuBiosUpdater',
+]);
+const ALLOWED_BIOS_MODES = new Set(['Preview', 'Apply']);
+const SAFE_GPU_FLASHER_RE = /^(nvflash64?|amdvbflash|atiflash)\.exe$/i;
+const BIOS_CTRL_CHAR_RE = /[\x00-\x1F\x7F]/;
+const BIOS_TRAVERSAL_RE = /(^|[\\/])\.\.([\\/]|$)/;
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const MAX_IMPORT_PACKAGES = 5000;
+
+function isSafeBiosFilePath(raw) {
+  if (typeof raw !== 'string') return false;
+  if (BIOS_CTRL_CHAR_RE.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  if (/^(\\\\|\/\/)/.test(trimmed)) return false;
+  if (BIOS_TRAVERSAL_RE.test(trimmed)) return false;
+  return true;
+}
 
 const DEFAULT_POLICY = Object.freeze({
   excludedIds: [],
@@ -1580,6 +1609,175 @@ class PackageEngine {
       TaskName: taskName,
     });
   }
+
+  get biosBackupDir() {
+    return path.join(this.engine.writableRoot, 'backups', 'bios');
+  }
+
+  listGpuVbiosBackups() {
+    const dir = this.biosBackupDir;
+    if (!fs.existsSync(dir)) return [];
+    const items = [];
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const ext = path.extname(entry.name).toLowerCase();
+        if (ext !== '.rom' && ext !== '.bin') continue;
+        const full = path.join(dir, entry.name);
+        try {
+          const stat = fs.statSync(full);
+          items.push({
+            name: entry.name,
+            path: full,
+            bytes: stat.size,
+            modifiedAt: stat.mtime.toISOString(),
+            mtimeMs: stat.mtimeMs,
+          });
+        } catch (_) {}
+      }
+    } catch (_) {
+      return [];
+    }
+    items.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return items.map(({ mtimeMs, ...rest }) => rest);
+  }
+
+  async inspectBiosFirmware() {
+    const raw = await this._invokeScriptAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'Inspect',
+    });
+    const res = isPlainObject(raw) ? { ...raw } : { status: 'error', summary: 'Empty response from BIOS inspection.', data: {}, messages: [] };
+    res.data = isPlainObject(res.data) ? { ...res.data } : {};
+    res.data.backups = this.listGpuVbiosBackups();
+    return res;
+  }
+
+  async checkWindowsFirmwareUpdates(opts = {}) {
+    const safeOpts = isPlainObject(opts) ? opts : {};
+    const offlineMode = safeOpts.offlineMode !== undefined
+      ? Boolean(safeOpts.offlineMode)
+      : Boolean(this.engine && this.engine.settings && this.engine.settings.offlineMode);
+    if (offlineMode) {
+      const msg = 'Offline mode is enabled; Windows firmware update check was skipped.';
+      return {
+        status: 'warn',
+        offline: true,
+        summary: msg,
+        data: { firmwareUpdates: [], displayDriverUpdates: [] },
+        warnings: [msg],
+        messages: [msg],
+      };
+    }
+    return this._invokeScriptAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'CheckWindowsUpdates',
+    });
+  }
+
+  async inspectBiosPackage(packagePath) {
+    if (!isSafeBiosFilePath(packagePath)) {
+      return {
+        status: 'error',
+        summary: 'Invalid BIOS/firmware package path.',
+        data: { badArgs: true },
+        messages: ['Select a local file path without UNC prefixes or traversal segments.'],
+      };
+    }
+    return this._invokeScriptAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'InspectPackage',
+      PackagePath: packagePath.trim(),
+    });
+  }
+
+  async runBiosAction(req = {}) {
+    if (!isPlainObject(req)) {
+      return { status: 'error', summary: 'Invalid BIOS action request.', data: { badArgs: true }, messages: [] };
+    }
+    const operation = typeof req.operation === 'string' ? req.operation.trim() : '';
+    const mode = (req.mode === undefined || req.mode === null || req.mode === '') ? 'Preview' : String(req.mode).trim();
+    const gpuIndex = (req.gpuIndex === undefined || req.gpuIndex === null) ? 0 : req.gpuIndex;
+    const confirmDangerous = req.confirmDangerous === true;
+
+    if (!ALLOWED_BIOS_OPERATIONS.has(operation)) {
+      return { status: 'error', summary: `Unsupported BIOS operation: "${operation}"`, data: { badArgs: true, operation }, messages: [] };
+    }
+    if (!ALLOWED_BIOS_MODES.has(mode)) {
+      return { status: 'error', summary: `Invalid BIOS mode: "${mode}" (expected Preview or Apply)`, data: { badArgs: true, mode }, messages: [] };
+    }
+    if (typeof gpuIndex !== 'number' || !Number.isInteger(gpuIndex) || gpuIndex < 0 || gpuIndex > 15) {
+      return { status: 'error', summary: `Invalid gpuIndex: ${String(gpuIndex)} (expected integer 0..15)`, data: { badArgs: true, gpuIndex }, messages: [] };
+    }
+
+    let packagePath = '';
+    if (req.packagePath !== undefined && req.packagePath !== null && req.packagePath !== '') {
+      if (!isSafeBiosFilePath(req.packagePath)) {
+        return { status: 'error', summary: 'Invalid packagePath.', data: { badArgs: true }, messages: [] };
+      }
+      packagePath = req.packagePath.trim();
+    }
+    if ((operation === 'LaunchCpuBiosUpdater' || operation === 'LaunchGpuBiosUpdater') && !packagePath) {
+      return { status: 'error', summary: `packagePath is required for ${operation}.`, data: { badArgs: true, operation }, messages: [] };
+    }
+
+    let flasherPath = '';
+    if (req.flasherPath !== undefined && req.flasherPath !== null && req.flasherPath !== '') {
+      if (!isSafeBiosFilePath(req.flasherPath)) {
+        return { status: 'error', summary: 'Invalid flasherPath.', data: { badArgs: true }, messages: [] };
+      }
+      flasherPath = req.flasherPath.trim();
+      const baseName = path.win32.basename(flasherPath);
+      if (!SAFE_GPU_FLASHER_RE.test(baseName)) {
+        return {
+          status: 'error',
+          summary: `Disallowed GPU flasher executable "${baseName}". Allowed: nvflash.exe, nvflash64.exe, amdvbflash.exe, atiflash.exe.`,
+          data: { badArgs: true, flasher: baseName },
+          messages: [],
+        };
+      }
+    }
+
+    if (mode === 'Apply' && DANGEROUS_BIOS_OPERATIONS.has(operation) && !confirmDangerous) {
+      return {
+        status: 'error',
+        summary: 'Explicit dangerous confirmation (confirmDangerous=true) is required.',
+        data: { badArgs: true, operation },
+        messages: [],
+      };
+    }
+
+    const params = {
+      Operation: operation,
+      GpuIndex: gpuIndex,
+      ConfirmDangerous: confirmDangerous,
+    };
+    if (packagePath) params.PackagePath = packagePath;
+    if (flasherPath) params.FlasherPath = flasherPath;
+    if (operation === 'BackupGpuVbios') params.BackupDir = this.biosBackupDir;
+
+    const raw = await this._invokeScriptAction('pkg_bios_firmware', mode, params);
+    const res = isPlainObject(raw) ? { ...raw } : { status: 'error', summary: 'Empty response from BIOS operation.', data: {}, messages: [] };
+    res.data = isPlainObject(res.data) ? { ...res.data } : {};
+    if (operation === 'BackupGpuVbios' && res.status === 'ok') {
+      res.data.backups = this.listGpuVbiosBackups();
+    }
+
+    this._log(
+      res.status === 'fail' || res.status === 'error' ? 'ERROR' : (res.status === 'warn' ? 'WARN' : 'INFO'),
+      'Packages/BIOS',
+      `${mode} ${operation} (gpu=${gpuIndex}) -> ${res.status}: ${res.summary || ''}`
+    );
+    if (mode === 'Apply') {
+      this._audit({
+        actionId: 'pkg_bios_firmware',
+        mode,
+        status: res.status || 'error',
+        summary: `${operation}: ${res.summary || ''}`,
+        changed: Array.isArray(res.changed) ? res.changed : [],
+        bytesFreed: 0,
+      });
+    }
+    return res;
+  }
 }
 
 module.exports = {
@@ -1591,4 +1789,7 @@ module.exports = {
   ScoopAdapter,
   THIRD_PARTY_SAFETY_WARNING,
   validatePackageListImport,
+  ALLOWED_BIOS_OPERATIONS,
+  SAFE_GPU_FLASHER_RE,
+  isSafeBiosFilePath,
 };

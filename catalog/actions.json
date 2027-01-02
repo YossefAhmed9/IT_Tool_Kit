@@ -1021,6 +1021,27 @@
       "tags": ["packages", "schedule", "winget", "task", "update"]
     },
     {
+      "id": "pkg_bios_firmware",
+      "name": "CPU & GPU BIOS / Firmware Manager",
+      "description": "Inspect CPU microcode, motherboard UEFI/BIOS, and GPU VBIOS versions; check Windows firmware updates; verify packages; back up GPU VBIOS; and launch verified CPU/GPU BIOS updaters or reboot to UEFI setup.",
+      "category": "packages",
+      "script": "pkg_bios_firmware.ps1",
+      "risk": "destructive",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "Inspect", "label": "Operation" },
+        { "name": "PackagePath", "type": "string", "default": "", "label": "BIOS/VBIOS package path" },
+        { "name": "FlasherPath", "type": "string", "default": "", "label": "GPU flasher executable path" },
+        { "name": "GpuIndex", "type": "number", "default": 0, "label": "GPU index" },
+        { "name": "BackupDir", "type": "string", "default": "", "label": "VBIOS backup directory" },
+        { "name": "ConfirmDangerous", "type": "boolean", "default": false, "switch": true, "label": "Confirm dangerous BIOS/UEFI operation" }
+      ],
+      "estimatedSeconds": 30,
+      "tags": ["packages", "updates", "bios", "uefi", "cpu", "microcode", "gpu", "vbios", "firmware"]
+    },
+    {
       "id": "drv_inventory",
       "name": "Driver Inventory",
       "description": "Enumerate signed drivers and PnP device health with filtering for problems, third-party, or unsigned packages.",

@@ -1,6 +1,6 @@
 # IT Toolkit — Architecture (v2.0 Roadmap Completion)
 
-IT Toolkit uses an **Electron 35 multi-process architecture** with **2 minimal runtime npm dependencies** (`ws`, `minimist` for vendored `meshctrl.js` 1.1.57), a **vanilla HTML5/CSS3/ES2022+ renderer** (**22 screens**), a **manifest-driven action engine** (**73 actions** in `catalog/actions.json`, **11 workflows** in `catalog/workflows.json`, **5 baselines** in `catalog/baselines.json`, **6 provisioning profiles** in `catalog/provisioning_profiles.json`, **8 integrations** in `catalog/integrations.json`, **7 Health Score V2 categories** in `catalog/health_score_v2.json`), and a **PowerShell 5.1 system engine** (**105 `.ps1` scripts** [98 + 7 `scripts/fleet/`] + **5 Python AI smoke tests**) under `scripts/`.
+IT Toolkit uses an **Electron 35 multi-process architecture** with **2 minimal runtime npm dependencies** (`ws`, `minimist` for vendored `meshctrl.js` 1.1.57), a **vanilla HTML5/CSS3/ES2022+ renderer** (**22 screens**), a **manifest-driven action engine** (**74 actions** in `catalog/actions.json`, **11 workflows** in `catalog/workflows.json`, **5 baselines** in `catalog/baselines.json`, **6 provisioning profiles** in `catalog/provisioning_profiles.json`, **8 integrations** in `catalog/integrations.json`, **7 Health Score V2 categories** in `catalog/health_score_v2.json`), and a **PowerShell 5.1 system engine** (**106 `.ps1` scripts** [99 + 7 `scripts/fleet/`] + **5 Python AI smoke tests**) under `scripts/`.
 
 ## High-Level Data Flow
 
@@ -8,7 +8,7 @@ IT Toolkit uses an **Electron 35 multi-process architecture** with **2 minimal r
 Renderer (src/renderer/app.js + 9 screens/*.js plugins)  OR  Headless CLI (src/main/cli.js)
   ↕  IPC via contextBridge (window.ittoolkit — 27 namespaces; sandbox: true; CSP meta tag)
 Preload (src/main/preload.js)
-  ↕  ipcMain.handle via handleIpc / wrapIpcHandler (151 wrapped handlers: sender check + payload validators + allowlists)
+  ↕  ipcMain.handle via handleIpc / wrapIpcHandler (156 wrapped handlers: sender check + payload validators + allowlists)
 Main Process (src/main/main.js + src/main/ipc/validators.js)
   ↕  EventEmitter & method calls
 Core Engine (src/main/engine.js — ToolkitEngine)
@@ -24,8 +24,8 @@ Core Engine (src/main/engine.js — ToolkitEngine)
   ├── engine/fleet-engine.js         (M8: optional MeshCentral client, DPAPI creds, RBAC/approvals, pilot/rollout jobs)
   ├── engine/fleet/                  (JARVIS MeshCentral 1.1.57 live console: meshctrl, auth, audit, inventory, actions, queue, fleet-controller, compat_1_1_57.json, vendor/meshctrl.js)
   ├── engine/integrations-engine.js  (M9: 8 built-in & external diagnostics with signature/hash/license checks)
-  ├── catalog/*.json                 (actions 73, apps 41, presets 6, cleanup_tasks 8, workflows 11, baselines 5, provisioning_profiles 6, health_score_v2, integrations 8)
-  ├── integrity.json                 (SHA-256 verification of 128 LF-normalized tracked files)
+  ├── catalog/*.json                 (actions 74, apps 41, presets 6, cleanup_tasks 8, workflows 11, baselines 5, provisioning_profiles 6, health_score_v2, integrations 8)
+  ├── integrity.json                 (SHA-256 verification of 129 LF-normalized tracked files)
   ├── logs/audit.jsonl               (append-only redacted action audit journal)
   └── config/state/undo_store.json   (reversible Undo snapshots)
   ↕  child_process.spawn (powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File; env-splat wrapper; tree-kill cancel)
@@ -34,7 +34,7 @@ System Scripts (scripts/*.ps1, scripts/common/common.ps1, scripts/labcleanup/*.p
 
 ## Security & Hardening Controls
 - **Sandboxed renderer & strict CSP:** `BrowserWindow` runs with `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, and an explicit `Content-Security-Policy` meta tag (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none';`).
-- **Validated IPC boundary (151 wrapped handlers):** Every `ipcMain.handle` registration passes through `handleIpc` → `wrapIpcHandler` (`src/main/main.js`) with sender verification, payload shape validation, and strict action/script/tool allowlists in `src/main/ipc/validators.js`.
+- **Validated IPC boundary (156 wrapped handlers):** Every `ipcMain.handle` registration passes through `handleIpc` → `wrapIpcHandler` (`src/main/main.js`) with sender verification, payload shape validation, and strict action/script/tool allowlists in `src/main/ipc/validators.js`.
 - **Sandboxed ephemeral JARVIS Web UI (`jarvis-webui`):** `fleetCtrl:openWebUi` opens a dedicated `BrowserWindow` with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, ephemeral partition `jarvis-webui`, denied popups, same-origin `will-navigate` enforcement, and `crypto.X509Certificate` SHA-256 `timingSafeEqual` certificate pinning via `setCertificateVerifyProc`.
 - **Execution safety & cancellation:** Canonical script path validation (`canonicalizeScriptPath`), PowerShell 5.1 env-splat parameter forwarding for `[bool]` parameters, per-run timeouts, and Windows process-tree termination exposed via `scripts:cancel`.
 - **Secret redaction, DPAPI & installer trust:** `redactSensitiveText` / `redactObject` scrub credentials, tokens, Wi-Fi keys, and recovery keys from logs/audit output. Fleet credentials are stored via Windows DPAPI (`scripts/cred_store.ps1`). `classifyInstallerTrust` and `inspectAuthenticodeSignature` classify installers/tools as `Verified`, `Signed`, `Unknown`, or `Invalid` via SHA-256 manifest checks and Authenticode inspection.
@@ -44,7 +44,7 @@ System Scripts (scripts/*.ps1, scripts/common/common.ps1, scripts/labcleanup/*.p
 ## Layers & Source Files (`src/` — 37 files, 46,457 lines; 36 non-vendor files, 43,177 lines)
 
 ### 1. Main Process (`src/main/`)
-- **`main.js` (1,276 lines)** — Detects headless CLI mode via `parseCliArgs()` (`--list`, `--run`, `--report`). Otherwise creates the sandboxed frameless `BrowserWindow` (1280×800, min 1100×700, `sandbox: true`), opens the sandboxed ephemeral `jarvis-webui` `BrowserWindow` with `X509Certificate` pinning on `fleetCtrl:openWebUi`, exposes offscreen A4 PDF rendering (`webContents.printToPDF`), wraps all **151 IPC handlers** via `handleIpc` / `wrapIpcHandler`, and forwards `log`, `audit`, `progress`, `settings`, `install:update`, `fleetCtrl:liveEvent`, and `fleetCtrl:statusChanged` events.
+- **`main.js` (1,276 lines)** — Detects headless CLI mode via `parseCliArgs()` (`--list`, `--run`, `--report`). Otherwise creates the sandboxed frameless `BrowserWindow` (1280×800, min 1100×700, `sandbox: true`), opens the sandboxed ephemeral `jarvis-webui` `BrowserWindow` with `X509Certificate` pinning on `fleetCtrl:openWebUi`, exposes offscreen A4 PDF rendering (`webContents.printToPDF`), wraps all **156 IPC handlers** via `handleIpc` / `wrapIpcHandler`, and forwards `log`, `audit`, `progress`, `settings`, `install:update`, `fleetCtrl:liveEvent`, and `fleetCtrl:statusChanged` events.
 - **`ipc/validators.js` (1,097 lines)** — IPC sender validation, payload shape validators, typed parameter coercion, safe host/CIDR/port/slug/package/INF checks, WinPE USB request validation, Fleet config validation, JARVIS MeshCtrl validators (`validateCertFingerprint`, `validateFleetCtrlSignIn`, `validateFleetCtrlActionReq`, `validateWebUiTarget`), maintenance record validation, provisioning validation, and strict allowlists (`ALLOWED_DIAG_SCRIPTS`, `ALLOWED_NETWORK_ACTION_IDS`, `ALLOWED_ADV_DIAG_TOOL_IDS`, etc.).
 - **`cli.js` (156 lines)** — Parses CLI flags (`--list`, `--run <id>`, `--mode Preview|Apply|Undo`, `--param k=v`, `--json`, `--silent`, `--report`, `--lab`, `--room`, `--technician`) and maps outcomes to exit codes (`0/1/2/3`).
 - **`engine.js` (2,255 lines)** — `ToolkitEngine` facade wiring all domain engines (including `fleetCtrl`) plus manifest validation, SHA-256 integrity verification & regeneration, audit journal, undo persistence, `stdin` credential piping, restore points, installer queue, 3-way parallel diagnostics, lab policy orchestration, AI Lab, process-tree cancellation, and A4 PDF/HTML/JSON/CSV reporting.
@@ -87,12 +87,12 @@ System Scripts (scripts/*.ps1, scripts/common/common.ps1, scripts/labcleanup/*.p
   - **`advanced_diag.js` (755 lines)** — `[22]` Advanced Diagnostics & Integrations (**8 built-in & external tools**).
 - **22 Screens:** `[01]` Dashboard, `[02]` Install, `[03]` Apps, `[04]` Diagnose, `[05]` Repair, `[06]` Cleanup, `[07]` Lab Policy, `[08]` AI Lab, `[09]` Reports, `[10]` Logs, `[11]` Internals, `[12]` Storage, `[13]` Settings, `[14]` Network, `[15]` Troubleshoot, `[16]` Updates, `[17]` Hardware, `[18]` Provision, `[19]` Assets, `[20]` Recovery, `[21]` Fleet, `[22]` Adv Diag.
 
-### 4. PowerShell 5.1 System Engine (`scripts/` — 105 `.ps1` + 5 `.py`)
-- **87 scripts** in `scripts/`, **1** shared helper library (`scripts/common/common.ps1`), **10** lab policy scripts in `scripts/labcleanup/`, **7** JARVIS quick-action scripts in `scripts/fleet/` (`fleet_start_app.ps1`, `fleet_close_app.ps1`, `fleet_signout_user.ps1`, `fleet_lock_screen.ps1`, `fleet_lab_cleanup.ps1`, `fleet_install_catalog_app.ps1`, `fleet_quick_status.ps1`), and **5** Python smoke tests in `scripts/ai/`.
-- **M3–M9 additions include:** `pkg_winget.ps1`, `pkg_schedule.ps1`, `drv_inventory.ps1`, `drv_manage.ps1`, `prn_manage.ps1`, `prov_system_config.ps1`, `winpe_builder.ps1`, `winpe_offline_tools.ps1`, `cred_store.ps1` (DPAPI credential vault), `diag_crash_dumps.ps1`, `diag_driver_store.ps1`, `diag_events_advanced.ps1`, and `diag_ram_analysis.ps1` (`Get-Counter` priority with WMI/CIM fallback).
+### 4. PowerShell 5.1 System Engine (`scripts/` — 106 `.ps1` + 5 `.py`)
+- **88 scripts** in `scripts/`, **1** shared helper library (`scripts/common/common.ps1`), **10** lab policy scripts in `scripts/labcleanup/`, **7** JARVIS quick-action scripts in `scripts/fleet/` (`fleet_start_app.ps1`, `fleet_close_app.ps1`, `fleet_signout_user.ps1`, `fleet_lock_screen.ps1`, `fleet_lab_cleanup.ps1`, `fleet_install_catalog_app.ps1`, `fleet_quick_status.ps1`), and **5** Python smoke tests in `scripts/ai/`.
+- **M3–M9 additions include:** `pkg_winget.ps1`, `pkg_schedule.ps1`, `pkg_bios_firmware.ps1`, `drv_inventory.ps1`, `drv_manage.ps1`, `prn_manage.ps1`, `prov_system_config.ps1`, `winpe_builder.ps1`, `winpe_offline_tools.ps1`, `cred_store.ps1` (DPAPI credential vault), `diag_crash_dumps.ps1`, `diag_driver_store.ps1`, `diag_events_advanced.ps1`, and `diag_ram_analysis.ps1` (`Get-Counter` priority with WMI/CIM fallback).
 - Existing cleanup (`clean_*.ps1`, 11), repair/reset (20 manifest actions), diagnostics (14 manifest actions), security (1), network (`net_*.ps1`, 10), internals (4, embedded C# `rstrtmgr.dll`), storage (4, embedded C# `.NET DirectoryInfo`), lab policy (8 ordered tasks), and AI Lab suites remain preserved.
 
 ### 5. Documentation, Build, Integrity & CI
 - **Guides (`docs/` — 8 files):** `BASELINE_AUDIT.md`, `PRIVILEGE_MATRIX.md`, `WINPE_RECOVERY_GUIDE.md`, `WINDOWS_COMPATIBILITY.md`, `TROUBLESHOOTING_SECURITY_RECOVERY.md`, `DATA_PRIVACY_RETENTION.md`, `MESHCTRL_1_1_57_COMPAT.md`, `THIRD_PARTY_LICENSES.md`.
-- **Tools (`tools/`):** `generate_integrity.js` (**128 LF-normalized files** → `integrity.json`), `generate_release_manifest.js` (release SHA-256 manifest builder), `gha_reporter.js`.
-- **`.github/workflows/ci.yml`:** PowerShell 5.1 AST syntax check across all 105 scripts, validation of all catalogs (`actions.json` 73, `workflows.json` 11, `baselines.json` 5, `provisioning_profiles.json` 6, `health_score_v2.json` weight sum 100, `integrations.json` 8, `integrity.json` 128), unit tests, and Windows integration suites (13 existing suites + 7 M3–M10 suites + `fleet_meshctrl.test.js`).
+- **Tools (`tools/`):** `generate_integrity.js` (**129 LF-normalized files** → `integrity.json`), `generate_release_manifest.js` (release SHA-256 manifest builder), `gha_reporter.js`.
+- **`.github/workflows/ci.yml`:** PowerShell 5.1 AST syntax check across all 106 scripts, validation of all catalogs (`actions.json` 74, `workflows.json` 11, `baselines.json` 5, `provisioning_profiles.json` 6, `health_score_v2.json` weight sum 100, `integrations.json` 8, `integrity.json` 129), unit tests, and Windows integration suites (13 existing suites + 7 M3–M10 suites + `fleet_meshctrl.test.js`).

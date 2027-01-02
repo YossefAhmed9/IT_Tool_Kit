@@ -12,6 +12,10 @@ const {
   PackageEngine,
   THIRD_PARTY_SAFETY_WARNING,
 } = require('../src/main/engine/package-engine');
+const {
+  validateBiosFilePath,
+  validateBiosActionReq,
+} = require('../src/main/ipc/validators');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -100,8 +104,15 @@ test('M3 catalog/baselines.json, actions.json boolArg flags, and integrity manif
 
     const wg = byId.get('pkg_winget');
     const sch = byId.get('pkg_schedule');
+    const bios = byId.get('pkg_bios_firmware');
     assert.ok(wg, 'pkg_winget must exist in catalog/actions.json');
     assert.ok(sch, 'pkg_schedule must exist in catalog/actions.json');
+    assert.ok(bios, 'pkg_bios_firmware must exist in catalog/actions.json');
+    assert.equal(bios.supportsPreview, true);
+    assert.equal(bios.supportsUndo, false);
+    const biosConfirm = (bios.params || []).find((p) => p.name === 'ConfirmDangerous');
+    assert.equal(biosConfirm && biosConfirm.switch, true);
+    assert.equal(biosConfirm && biosConfirm.default, false);
 
     const wgSilent = (wg.params || []).find((p) => p.name === 'Silent');
     const wgDl = (wg.params || []).find((p) => p.name === 'DownloadOnly');
@@ -117,8 +128,8 @@ test('M3 catalog/baselines.json, actions.json boolArg flags, and integrity manif
   }
 });
 
-test('M3 scripts pkg_winget.ps1 and pkg_schedule.ps1 pass Windows PowerShell 5.1 AST check', () => {
-  assertPsAstValid(['pkg_winget.ps1', 'pkg_schedule.ps1']);
+test('M3 scripts pkg_winget.ps1, pkg_schedule.ps1, and pkg_bios_firmware.ps1 pass Windows PowerShell 5.1 AST check', () => {
+  assertPsAstValid(['pkg_winget.ps1', 'pkg_schedule.ps1', 'pkg_bios_firmware.ps1']);
 });
 
 test('M3 live read-only checks for pkg_winget and pkg_schedule including boolArg env-splat binding', { timeout: 60000 }, async () => {
@@ -479,7 +490,189 @@ test('PackageEngine unit tests with injected wingetRunner in isolated temp dir',
   }
 });
 
-test('src/renderer/screens/updates.js passes node -c and contains all 4 data-pkg-tab IDs', () => {
+test('BIOS/VBIOS live read-only checks for pkg_bios_firmware', { timeout: 60000 }, async () => {
+  const dir = makeTempDir('ittoolkit-m3-bios-');
+  try {
+    const engine = makeIsolatedEngine(dir);
+
+    const inspect = await engine.runAction('pkg_bios_firmware', 'Preview', { Operation: 'Inspect' });
+    assert.equal(inspect.status, 'ok', inspect.summary);
+    assert.ok(inspect.data.cpu && typeof inspect.data.cpu.name === 'string');
+    assert.ok(inspect.data.system && typeof inspect.data.system.firmwareMode === 'string');
+    assert.ok(Array.isArray(inspect.data.gpus));
+    assert.ok(inspect.data.preflight && inspect.data.preflight.power && inspect.data.preflight.bitlocker);
+    assert.ok(Array.isArray(inspect.data.cpuBiosLinks) && inspect.data.cpuBiosLinks.length > 0);
+    assert.ok(Array.isArray(inspect.data.gpuBiosLinks) && inspect.data.gpuBiosLinks.length > 0);
+
+    // Undo unsupported
+    const undoScript = await engine.runScript('pkg_bios_firmware.ps1', ['-Mode', 'Undo', '-Operation', 'Inspect']);
+    assert.equal(undoScript.status, 'unsupported');
+
+    // InspectPackage on valid temp .rom computes exact SHA-256
+    const romPath = path.join(dir, 'sample_vbios.rom');
+    const romPayload = Buffer.from('SAMPLE_VBIOS_ROM_DATA_12345');
+    fs.writeFileSync(romPath, romPayload);
+    const expectedSha = crypto.createHash('sha256').update(romPayload).digest('hex');
+
+    const inspRom = await engine.runAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'InspectPackage',
+      PackagePath: romPath,
+    });
+    assert.equal(inspRom.status, 'ok', inspRom.summary);
+    assert.equal(inspRom.data.sha256, expectedSha);
+    assert.equal(inspRom.data.packageKind, 'raw_rom_image');
+
+    // InspectPackage blocks .ps1, UNC, and traversal
+    const psFile = path.join(dir, 'bad.ps1');
+    fs.writeFileSync(psFile, 'Write-Output 1');
+    const badExt = await engine.runAction('pkg_bios_firmware', 'Preview', { Operation: 'InspectPackage', PackagePath: psFile });
+    assert.equal(badExt.status, 'error');
+    assert.equal(badExt.data.badArgs, true);
+
+    const badUnc = await engine.runAction('pkg_bios_firmware', 'Preview', { Operation: 'InspectPackage', PackagePath: '\\\\server\\share\\bios.exe' });
+    assert.equal(badUnc.status, 'error');
+    assert.equal(badUnc.data.badArgs, true);
+
+    const badTrav = await engine.runAction('pkg_bios_firmware', 'Preview', { Operation: 'InspectPackage', PackagePath: 'C:\\temp\\..\\evil.rom' });
+    assert.equal(badTrav.status, 'error');
+    assert.equal(badTrav.data.badArgs, true);
+
+    // Safe Previews (never launch or reboot)
+    const fakeExe = path.join(dir, 'fake_bios_updater.exe');
+    fs.writeFileSync(fakeExe, 'not-a-real-pe');
+    const cpuPrev = await engine.runAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'LaunchCpuBiosUpdater',
+      PackagePath: fakeExe,
+    });
+    assert.ok(['ok', 'warn'].includes(cpuPrev.status), cpuPrev.summary);
+    assert.equal(cpuPrev.data.preview, true);
+
+    const uefiPrev = await engine.runAction('pkg_bios_firmware', 'Preview', { Operation: 'RebootToUefi' });
+    assert.ok(['ok', 'unsupported'].includes(uefiPrev.status), uefiPrev.summary);
+
+    const gpuPrev = await engine.runAction('pkg_bios_firmware', 'Preview', {
+      Operation: 'LaunchGpuBiosUpdater',
+      PackagePath: fakeExe,
+    });
+    assert.ok(['ok', 'warn'].includes(gpuPrev.status), gpuPrev.summary);
+    assert.equal(gpuPrev.data.preview, true);
+
+    // Apply without ConfirmDangerous must reject cleanly (skipping when un-elevated yields needs_admin OR badArgs)
+    const applyBlocked = await engine.runAction('pkg_bios_firmware', 'Apply', {
+      Operation: 'RebootToUefi',
+      ConfirmDangerous: false,
+    });
+    assert.ok(['error', 'needs_admin', 'unsupported'].includes(applyBlocked.status));
+    if (applyBlocked.status === 'error') assert.equal(applyBlocked.data.badArgs, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('PackageEngine BIOS methods and IPC validators enforce safety guards', async () => {
+  const dir = makeTempDir('ittoolkit-m3-bios-unit-');
+  try {
+    const calls = [];
+    const audits = [];
+    const stubEngine = {
+      toolkitRoot: REPO_ROOT,
+      writableRoot: dir,
+      externalRoot: dir,
+      settings: { offlineMode: false },
+      log: () => {},
+      emit: () => {},
+      appendAuditEntry: (e) => audits.push(e),
+    };
+    const wingetRunner = async (actionId, mode, params) => {
+      calls.push({ actionId, mode, params });
+      return { status: 'ok', summary: `ok:${params.Operation}`, data: { ok: true }, messages: [] };
+    };
+    const pkg = new PackageEngine(stubEngine, { wingetRunner });
+
+    // Create a fake backup file so inspectBiosFirmware attaches backups
+    fs.mkdirSync(pkg.biosBackupDir, { recursive: true });
+    fs.writeFileSync(path.join(pkg.biosBackupDir, 'vbios_test_gpu0.rom'), Buffer.from('ROM'));
+
+    const insp = await pkg.inspectBiosFirmware();
+    assert.equal(insp.status, 'ok');
+    assert.equal(insp.data.backups.length, 1);
+    assert.equal(insp.data.backups[0].name, 'vbios_test_gpu0.rom');
+
+    // offlineMode skips Windows Update check
+    const beforeCalls = calls.length;
+    const wuOff = await pkg.checkWindowsFirmwareUpdates({ offlineMode: true });
+    assert.equal(wuOff.status, 'warn');
+    assert.equal(wuOff.offline, true);
+    assert.equal(calls.length, beforeCalls);
+
+    // inspectBiosPackage rejects traversal and UNC
+    assert.equal((await pkg.inspectBiosPackage('C:\\a\\..\\b.rom')).data.badArgs, true);
+    assert.equal((await pkg.inspectBiosPackage('\\\\srv\\share\\b.rom')).data.badArgs, true);
+
+    // runBiosAction guards
+    assert.equal((await pkg.runBiosAction({ operation: 'BogusOp', mode: 'Preview' })).data.badArgs, true);
+    assert.equal((await pkg.runBiosAction({
+      operation: 'BackupGpuVbios',
+      mode: 'Preview',
+      flasherPath: 'C:\\Windows\\System32\\cmd.exe',
+    })).data.badArgs, true);
+    assert.equal((await pkg.runBiosAction({
+      operation: 'LaunchCpuBiosUpdater',
+      mode: 'Apply',
+      packagePath: 'C:\\temp\\bios.exe',
+      confirmDangerous: false,
+    })).data.badArgs, true);
+    assert.equal((await pkg.runBiosAction({
+      operation: 'RebootToUefi',
+      mode: 'Apply',
+      confirmDangerous: false,
+    })).data.badArgs, true);
+    assert.equal((await pkg.runBiosAction({
+      operation: 'LaunchGpuBiosUpdater',
+      mode: 'Apply',
+      packagePath: 'C:\\temp\\vbios.rom',
+      flasherPath: 'C:\\tools\\nvflash64.exe',
+      confirmDangerous: false,
+    })).data.badArgs, true);
+
+    const okApply = await pkg.runBiosAction({
+      operation: 'LaunchCpuBiosUpdater',
+      mode: 'Apply',
+      packagePath: 'C:\\temp\\bios.exe',
+      confirmDangerous: true,
+    });
+    assert.equal(okApply.status, 'ok');
+    assert.equal(audits.length, 1);
+
+    // IPC validators
+    assert.equal(validateBiosFilePath('C:\\bios\\update.exe'), 'C:\\bios\\update.exe');
+    assert.throws(() => validateBiosFilePath('\\\\srv\\x\\u.exe'), /UNC/);
+    assert.throws(() => validateBiosFilePath('C:\\a\\..\\u.exe'), /traversal/);
+
+    const validReq = validateBiosActionReq({
+      operation: 'LaunchGpuBiosUpdater',
+      mode: 'Preview',
+      packagePath: 'C:\\bios\\gpu.rom',
+      flasherPath: 'C:\\tools\\nvflash64.exe',
+      gpuIndex: 0,
+      confirmDangerous: false,
+    });
+    assert.equal(validReq.operation, 'LaunchGpuBiosUpdater');
+    assert.throws(() => validateBiosActionReq({ operation: 'EvilOp' }), /Unsupported BIOS operation/);
+    assert.throws(() => validateBiosActionReq({
+      operation: 'BackupGpuVbios',
+      flasherPath: 'C:\\Windows\\cmd.exe',
+    }), /Disallowed GPU flasher/);
+    assert.throws(() => validateBiosActionReq({
+      operation: 'Inspect',
+      gpuIndex: 99,
+    }), /between 0 and 15/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('src/renderer/screens/updates.js passes node -c, contains all 5 data-pkg-tab IDs, and has zero inline on*= handlers', () => {
   const screenPath = path.join(REPO_ROOT, 'src', 'renderer', 'screens', 'updates.js');
   const check = spawnSync(process.execPath, ['-c', screenPath], {
     encoding: 'utf8',
@@ -490,8 +683,12 @@ test('src/renderer/screens/updates.js passes node -c and contains all 4 data-pkg
 
   const src = fs.readFileSync(screenPath, 'utf8');
   assert.ok(src.includes('data-pkg-tab='), 'updates.js must render data-pkg-tab attributes');
-  for (const tabId of ['updates', 'sources', 'baselines', 'schedule']) {
+  for (const tabId of ['updates', 'bios', 'sources', 'baselines', 'schedule']) {
     const re = new RegExp(`id:\\s*'${tabId}'`);
     assert.ok(re.test(src), `updates.js missing tab definition for "${tabId}"`);
   }
+  const inlineHandlers = src.match(
+    /(?<![.\w])on(?:click|change|input|submit|load|error|key(?:down|up|press)|mouse(?:over|out|down|up|enter|leave)|focus|blur|dblclick|contextmenu|wheel|drag|drop|scroll|select|toggle)\s*=/gi
+  ) || [];
+  assert.deepEqual(inlineHandlers, [], `Found forbidden inline HTML event handler(s): ${inlineHandlers.join(', ')}`);
 });

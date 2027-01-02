@@ -3,6 +3,7 @@
 
   const PKG_TABS = [
     { id: 'updates', label: 'Update Center' },
+    { id: 'bios', label: 'CPU & GPU BIOS' },
     { id: 'sources', label: 'Sources & Cache' },
     { id: 'baselines', label: 'Baselines' },
     { id: 'schedule', label: 'Schedule' },
@@ -41,6 +42,17 @@
     scheduleStatus: null,
     scheduleLoaded: false,
     schedulePreview: null,
+    biosLoaded: false,
+    biosData: null,
+    biosWuData: null,
+    cpuPkgPath: '',
+    cpuPkgInspect: null,
+    cpuPkgPreview: null,
+    gpuSelectedIndex: 0,
+    gpuPkgPath: '',
+    gpuPkgInspect: null,
+    gpuPkgPreview: null,
+    gpuFlasherPath: '',
     busyOp: false,
     progress: { active: false, percent: 0, text: '', current: 0, total: 0 },
   };
@@ -194,7 +206,7 @@
       <div class="screen-header">
         <div>
           <h1>UPDATES &amp; PACKAGES</h1>
-          <div class="screen-sub mono">UPDATE CENTER, SOURCES, OFFLINE CACHE, BASELINES &amp; SCHEDULED CHECKS</div>
+          <div class="screen-sub mono">UPDATE CENTER, CPU &amp; GPU BIOS/FIRMWARE, SOURCES, OFFLINE CACHE, BASELINES &amp; SCHEDULED CHECKS</div>
         </div>
         <div class="spacer"></div>
         <span id="pkg-status-badge" class="badge hidden"></span>
@@ -231,6 +243,122 @@
                 <h2>NO SCAN DATA</h2>
                 <p>Click [ SCAN UPDATES ] to check available package upgrades and evaluate policy/trust states.</p>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1B. CPU & GPU BIOS / FIRMWARE -->
+      <div id="pkg-panel-bios" class="pkg-panel hidden">
+        <div class="callout error pkg-safety-callout">
+          <span class="mono"><strong>CRITICAL FIRMWARE SAFETY:</strong> Never power off, unplug AC, or interrupt a BIOS/VBIOS flash — interrupted flashing can permanently brick a motherboard or GPU. Always suspend BitLocker (1 reboot) and export your recovery key before CPU/System BIOS updates, back up discrete GPU VBIOS before flashing, and verify SHA-256 hashes &amp; publisher signatures.</span>
+        </div>
+
+        <div class="retro-card">
+          <div class="retro-card-header">
+            <h3>FIRMWARE &amp; BIOS PRE-FLIGHT</h3>
+            <span id="pkg-bios-badge" class="badge">NOT SCANNED</span>
+          </div>
+          <div class="retro-card-body">
+            <div class="pkg-toolbar inline-actions">
+              <button type="button" id="pkg-btn-bios-scan" class="retro-btn primary">[ SCAN CPU &amp; GPU BIOS ]</button>
+              <button type="button" id="pkg-btn-bios-wu" class="retro-btn">[ CHECK WINDOWS FIRMWARE UPDATES ]</button>
+              <button type="button" id="pkg-btn-bios-wu-open" class="retro-btn">[ OPEN WINDOWS OPTIONAL UPDATES ]</button>
+            </div>
+            <div id="pkg-bios-banner" class="hidden"></div>
+            <div id="pkg-bios-preflight" class="pkg-bios-preflight">
+              <div class="empty-inline mono">Click [ SCAN CPU &amp; GPU BIOS ] to inspect CPU microcode, motherboard UEFI/BIOS, GPU VBIOS, power, and BitLocker readiness.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pkg-bios-wu-card" class="retro-card hidden">
+          <div class="retro-card-header">
+            <h3>WINDOWS FIRMWARE &amp; DISPLAY UPDATES</h3>
+            <span id="pkg-bios-wu-badge" class="badge info">READY</span>
+          </div>
+          <div class="retro-card-body">
+            <div id="pkg-bios-wu-out"></div>
+          </div>
+        </div>
+
+        <div class="pkg-bios-grid">
+          <!-- LEFT: CPU / SYSTEM BIOS -->
+          <div class="retro-card pkg-bios-card">
+            <div class="retro-card-header">
+              <h3>CPU / SYSTEM BIOS &amp; MICROCODE</h3>
+              <span id="pkg-bios-cpu-badge" class="badge">UEFI/BIOS</span>
+            </div>
+            <div class="retro-card-body">
+              <div id="pkg-bios-cpu-info">
+                <div class="empty-inline mono">No CPU/System BIOS inspection loaded yet.</div>
+              </div>
+
+              <div class="pkg-bios-section-title mono">OFFICIAL OEM &amp; MICROCODE DOWNLOADS</div>
+              <div id="pkg-bios-cpu-links" class="pkg-bios-links">
+                <div class="empty-inline mono">Scan first to load vendor-matched support links.</div>
+              </div>
+
+              <div class="pkg-bios-section-title mono">LOCAL CPU / SYSTEM BIOS PACKAGE</div>
+              <div class="pkg-bios-path-row">
+                <input id="pkg-bios-cpu-path" type="text" placeholder="Path to OEM BIOS .exe, .msi, .cab, or raw .cap/.bin/.rom image..." aria-label="CPU BIOS package path" />
+                <button type="button" id="pkg-btn-bios-cpu-browse" class="retro-btn compact">[ BROWSE... ]</button>
+              </div>
+              <div class="inline-actions" style="margin-top:8px;">
+                <button type="button" id="pkg-btn-bios-cpu-verify" class="retro-btn compact">[ VERIFY / PREVIEW ]</button>
+                <button type="button" id="pkg-btn-bios-cpu-launch" class="retro-btn danger compact" disabled>[ LAUNCH CPU BIOS UPDATER ]</button>
+                <button type="button" id="pkg-btn-bios-uefi" class="retro-btn danger compact" disabled>[ REBOOT TO UEFI SETUP ]</button>
+              </div>
+              <div id="pkg-bios-cpu-verify" class="pkg-bios-verify-box hidden"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT: GPU BIOS (VBIOS) -->
+          <div class="retro-card pkg-bios-card">
+            <div class="retro-card-header">
+              <h3>GPU BIOS (VBIOS) UPDATE</h3>
+              <span id="pkg-bios-gpu-badge" class="badge">VBIOS</span>
+            </div>
+            <div class="retro-card-body">
+              <div id="pkg-bios-gpu-list">
+                <div class="empty-inline mono">No GPU VBIOS inspection loaded yet.</div>
+              </div>
+
+              <div class="pkg-bios-section-title mono">DETECTED FLASHERS &amp; SAVED VBIOS BACKUPS</div>
+              <div id="pkg-bios-gpu-flashers" class="pkg-bios-subbox"></div>
+              <div id="pkg-bios-gpu-backups" class="pkg-bios-subbox"></div>
+
+              <div class="pkg-bios-section-title mono">OFFICIAL GPU FIRMWARE &amp; VBIOS LOOKUP</div>
+              <div id="pkg-bios-gpu-links" class="pkg-bios-links">
+                <div class="empty-inline mono">Scan first to load GPU vendor support links.</div>
+              </div>
+
+              <div class="pkg-bios-section-title mono">VBIOS BACKUP (DISCRETE GPUS)</div>
+              <div class="pkg-bios-form-row">
+                <div class="form-field">
+                  <label for="pkg-bios-gpu-select">Target GPU</label>
+                  <select id="pkg-bios-gpu-select"><option value="0">GPU #0 (scan first)</option></select>
+                </div>
+              </div>
+              <div class="pkg-bios-path-row" style="margin-top:6px;">
+                <input id="pkg-bios-gpu-flasher" type="text" placeholder="Optional nvflash64.exe / amdvbflash.exe path (auto-detected if on PATH/tools)..." aria-label="GPU flasher path" />
+                <button type="button" id="pkg-btn-bios-flasher-browse" class="retro-btn compact">[ BROWSE FLASHER... ]</button>
+              </div>
+              <div class="inline-actions" style="margin-top:8px;">
+                <button type="button" id="pkg-btn-bios-backup-preview" class="retro-btn compact">[ PREVIEW BACKUP ]</button>
+                <button type="button" id="pkg-btn-bios-backup" class="retro-btn primary compact">[ BACKUP VBIOS ]</button>
+              </div>
+
+              <div class="pkg-bios-section-title mono">LOCAL GPU BIOS UPDATER OR ROM</div>
+              <div class="pkg-bios-path-row">
+                <input id="pkg-bios-gpu-path" type="text" placeholder="Path to vendor GPU firmware .exe or verified .rom/.bin..." aria-label="GPU BIOS updater or ROM path" />
+                <button type="button" id="pkg-btn-bios-gpu-browse" class="retro-btn compact">[ BROWSE... ]</button>
+              </div>
+              <div class="inline-actions" style="margin-top:8px;">
+                <button type="button" id="pkg-btn-bios-gpu-verify" class="retro-btn compact">[ VERIFY / PREVIEW ]</button>
+                <button type="button" id="pkg-btn-bios-gpu-launch" class="retro-btn danger compact" disabled>[ LAUNCH GPU BIOS UPDATE ]</button>
+              </div>
+              <div id="pkg-bios-gpu-verify" class="pkg-bios-verify-box hidden"></div>
             </div>
           </div>
         </div>
@@ -397,7 +525,9 @@
       const panel = q(`pkg-panel-${t.id}`);
       if (panel) panel.classList.toggle('hidden', t.id !== tabId);
     });
-    if (tabId === 'sources' && !localState.sourcesLoaded) {
+    if (tabId === 'bios' && !localState.biosLoaded) {
+      refreshBiosInfo();
+    } else if (tabId === 'sources' && !localState.sourcesLoaded) {
       refreshSourcesAndCache();
     } else if (tabId === 'baselines' && !localState.baselinesLoaded) {
       refreshBaselines();
@@ -923,6 +1053,729 @@
       renderProgressBanner();
       setBusy(-1);
       renderUpdatesTable();
+    }
+  }
+
+  /* --- 1B. CPU & GPU BIOS / FIRMWARE --- */
+  function openHttpsUrl(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!/^https:\/\//i.test(url)) {
+      toast('Blocked non-HTTPS external URL', 'warning');
+      return;
+    }
+    const sysApi = (typeof window !== 'undefined' && window.ittoolkit && window.ittoolkit.system)
+      ? window.ittoolkit.system
+      : null;
+    if (!sysApi || typeof sysApi.openExternal !== 'function') {
+      toast('External browser bridge is unavailable', 'error');
+      return;
+    }
+    Promise.resolve(sysApi.openExternal(url)).then((ok) => {
+      if (!ok) toast('Failed to open link in browser', 'warning');
+    }).catch(() => toast('Failed to open link in browser', 'warning'));
+  }
+
+  function getSelectedGpu() {
+    const gpus = (localState.biosData && Array.isArray(localState.biosData.gpus)) ? localState.biosData.gpus : [];
+    const idx = Number(localState.gpuSelectedIndex) || 0;
+    return gpus.find((g) => Number(g.index) === idx) || gpus[0] || null;
+  }
+
+  function renderBiosVerifyBox(elId, inspectRes, previewRes, extraNotes = []) {
+    const el = q(elId);
+    if (!el) return;
+    if (!inspectRes && !previewRes) {
+      el.className = 'pkg-bios-verify-box hidden';
+      el.innerHTML = '';
+      return;
+    }
+    const info = (inspectRes && inspectRes.data) || (previewRes && previewRes.data && previewRes.data.package) || {};
+    const trust = info.trustState || 'Unknown';
+    const sha = String(info.sha256 || '');
+    const warnings = [];
+    if (inspectRes && Array.isArray(inspectRes.messages)) warnings.push(...inspectRes.messages);
+    if (previewRes && Array.isArray(previewRes.messages)) warnings.push(...previewRes.messages);
+    if (Array.isArray(extraNotes)) warnings.push(...extraNotes);
+    const dedupWarnings = Array.from(new Set(warnings.filter(Boolean)));
+    const cmd = (previewRes && previewRes.data && previewRes.data.command) ? previewRes.data.command : '';
+    const tone = trust === 'Invalid' || (previewRes && previewRes.status === 'fail')
+      ? 'error'
+      : (dedupWarnings.length > 0 || (previewRes && previewRes.status === 'warn') ? 'warning' : 'info');
+
+    el.className = `pkg-bios-verify-box callout ${tone}`;
+    el.innerHTML = `
+      <div class="inline-actions" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+        <span class="mono"><b>${esc(info.fileName || 'Package')}</b> (${esc(formatBytes(info.bytes || 0))} &middot; ${esc(info.packageKind || info.extension || '-')})</span>
+        ${trustBadgeHtml(trust, info.signatureMsg || '')}
+      </div>
+      <div class="kv-grid" style="margin-top:6px;">
+        <div><div class="kv-label">Signature Status</div><div class="kv-value mono">${esc(info.signatureStatus || '-')}</div></div>
+        <div><div class="kv-label">Publisher</div><div class="kv-value mono cell-wrap">${esc(info.publisher || 'Not signed / Unknown')}</div></div>
+      </div>
+      ${sha ? `<div class="kv-label" style="margin-top:6px;">SHA-256</div><div class="mono pkg-bios-sha">${esc(sha)}</div>` : ''}
+      ${cmd ? `<div class="kv-label" style="margin-top:6px;">Command Preview</div><pre class="pre-box mono">${esc(cmd)}</pre>` : ''}
+      ${previewRes && previewRes.summary ? `<div class="mono" style="margin-top:6px;"><b>${esc(previewRes.summary)}</b></div>` : ''}
+      ${dedupWarnings.length ? `<ul class="pkg-bios-warn-list mono">${dedupWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    `;
+  }
+
+  function renderBiosActionButtons() {
+    const data = localState.biosData;
+    const cpuBtn = q('pkg-btn-bios-cpu-launch');
+    const uefiBtn = q('pkg-btn-bios-uefi');
+    const gpuBtn = q('pkg-btn-bios-gpu-launch');
+
+    if (cpuBtn) {
+      const hasCpuInspect = Boolean(localState.cpuPkgInspect && localState.cpuPkgInspect.data);
+      const kind = hasCpuInspect ? localState.cpuPkgInspect.data.packageKind : '';
+      const trust = hasCpuInspect ? localState.cpuPkgInspect.data.trustState : '';
+      const onBattery = Boolean(data && data.preflight && data.preflight.power && data.preflight.power.hasBattery && !data.preflight.power.onAcPower);
+      cpuBtn.disabled = localState.busyOp || !hasCpuInspect || kind === 'raw_rom_image' || trust === 'Invalid' || onBattery;
+    }
+
+    if (uefiBtn) {
+      const isUefi = Boolean(data && data.system && data.system.firmwareMode === 'UEFI');
+      uefiBtn.disabled = localState.busyOp || !isUefi;
+      uefiBtn.title = isUefi ? 'Schedule reboot directly into UEFI firmware settings' : 'Requires UEFI boot mode';
+    }
+
+    if (gpuBtn) {
+      const hasGpuInspect = Boolean(localState.gpuPkgInspect && localState.gpuPkgInspect.data);
+      const kind = hasGpuInspect ? localState.gpuPkgInspect.data.packageKind : '';
+      const trust = hasGpuInspect ? localState.gpuPkgInspect.data.trustState : '';
+      const selGpu = getSelectedGpu();
+      const blockedIgpuRom = kind === 'raw_rom_image' && Boolean(selGpu && selGpu.isIntegrated);
+      const failedPreview = Boolean(localState.gpuPkgPreview && (localState.gpuPkgPreview.status === 'fail' || localState.gpuPkgPreview.status === 'error'));
+      gpuBtn.disabled = localState.busyOp || !hasGpuInspect || trust === 'Invalid' || blockedIgpuRom || failedPreview;
+    }
+  }
+
+  function renderBiosScreen() {
+    const d = localState.biosData;
+    const topBadge = q('pkg-bios-badge');
+    const pfBox = q('pkg-bios-preflight');
+    const cpuBadge = q('pkg-bios-cpu-badge');
+    const cpuInfo = q('pkg-bios-cpu-info');
+    const cpuLinks = q('pkg-bios-cpu-links');
+    const gpuBadge = q('pkg-bios-gpu-badge');
+    const gpuList = q('pkg-bios-gpu-list');
+    const gpuFlashers = q('pkg-bios-gpu-flashers');
+    const gpuBackups = q('pkg-bios-gpu-backups');
+    const gpuLinks = q('pkg-bios-gpu-links');
+    const gpuSelect = q('pkg-bios-gpu-select');
+
+    if (!d) {
+      renderBiosActionButtons();
+      return;
+    }
+
+    const cpu = d.cpu || {};
+    const sys = d.system || {};
+    const pf = d.preflight || {};
+    const power = pf.power || {};
+    const bl = pf.bitlocker || {};
+    const gpus = Array.isArray(d.gpus) ? d.gpus : [];
+    const esrt = Array.isArray(d.esrt) ? d.esrt : [];
+    const oems = Array.isArray(d.oemUpdaters) ? d.oemUpdaters : [];
+    const flashers = Array.isArray(d.flashers) ? d.flashers : [];
+    const backups = Array.isArray(d.backups) ? d.backups : [];
+
+    if (topBadge) {
+      topBadge.className = 'badge success';
+      topBadge.textContent = `${sys.firmwareMode || 'BIOS'} | ${gpus.length} GPU${gpus.length === 1 ? '' : 'S'}`;
+    }
+
+    if (pfBox) {
+      const pwrTone = (power.hasBattery && !power.onAcPower) ? 'error' : 'success';
+      const pwrLabel = power.hasBattery
+        ? `${power.onAcPower ? 'AC CONNECTED' : 'ON BATTERY'}${power.chargePercent !== null && power.chargePercent !== undefined ? ` (${power.chargePercent}%)` : ''}`
+        : 'DESKTOP / AC POWER';
+
+      const blStatus = String(bl.status || 'unknown_needs_admin');
+      const blMeta = blStatus === 'active'
+        ? { label: 'ACTIVE (SUSPEND FIRST)', tone: 'error' }
+        : blStatus === 'suspended'
+          ? { label: 'SUSPENDED', tone: 'warning' }
+          : blStatus === 'not_encrypted'
+            ? { label: 'NOT ENCRYPTED', tone: 'success' }
+            : { label: 'UNKNOWN (ELEVATE)', tone: 'warning' };
+
+      const blActions = (pf.isAdmin && blStatus === 'active')
+        ? `<div class="inline-actions" style="margin-top:8px;">
+            <button type="button" id="pkg-btn-bios-bl-suspend" class="retro-btn compact warning">[ SUSPEND BITLOCKER (1 REBOOT) ]</button>
+            <button type="button" id="pkg-btn-bios-bl-export" class="retro-btn compact">[ EXPORT RECOVERY KEY ]</button>
+          </div>`
+        : '';
+
+      pfBox.innerHTML = `
+        <div class="pkg-kpi-row">
+          <div class="pkg-kpi"><div class="kv-label">Elevation</div><div><span class="badge ${pf.isAdmin ? 'success' : 'warning'}">${pf.isAdmin ? 'ADMIN' : 'USER (ELEVATE)'}</span></div></div>
+          <div class="pkg-kpi"><div class="kv-label">Power</div><div><span class="badge ${pwrTone}">${esc(pwrLabel)}</span></div></div>
+          <div class="pkg-kpi"><div class="kv-label">BitLocker (C:)</div><div><span class="badge ${blMeta.tone}">${esc(blMeta.label)}</span></div></div>
+          <div class="pkg-kpi"><div class="kv-label">Pending Reboot</div><div><span class="badge ${pf.pendingReboot ? 'warning' : 'success'}">${pf.pendingReboot ? 'REBOOT PENDING' : 'CLEAR'}</span></div></div>
+          <div class="pkg-kpi"><div class="kv-label">Boot / Secure Boot</div><div><span class="badge ${sys.firmwareMode === 'UEFI' ? 'info' : 'warning'}">${esc(sys.firmwareMode || 'Unknown')} / ${esc(sys.secureBoot || 'Unknown')}</span></div></div>
+        </div>
+        ${blActions}
+      `;
+    }
+
+    if (cpuBadge) {
+      const oldBios = Number(sys.biosAgeYears || 0) > 3;
+      cpuBadge.className = `badge ${oldBios ? 'warning' : 'info'}`;
+      cpuBadge.textContent = oldBios ? `BIOS ${sys.biosAgeYears}Y OLD` : (sys.smbiosVer || 'BIOS');
+    }
+
+    if (cpuInfo) {
+      const esrtRows = esrt.map((e) => `
+        <tr>
+          <td class="cell-wrap">${esc(e.name || e.deviceId)}</td>
+          <td class="cell-mono">${esc(e.driverVersion || '-')}</td>
+          <td class="cell-mono">${esc(e.driverDate || '-')}</td>
+          <td><span class="badge ${e.status === 'OK' ? 'success' : 'warning'}">${esc(e.status || '-')}</span></td>
+        </tr>`).join('');
+      const oemHtml = oems.length
+        ? `<div class="kv-label" style="margin-top:8px;">Detected OEM Updaters</div><div class="pkg-bios-links">${oems.map((o) => `<span class="badge info" title="${esc(o.path)}">${esc(o.name)}</span>`).join('')}</div>`
+        : '';
+      const tpm = sys.tpm || {};
+      cpuInfo.innerHTML = `
+        <div class="kv-grid">
+          <div><div class="kv-label">CPU</div><div class="kv-value mono cell-wrap">${esc(cpu.name || '-')}</div></div>
+          <div><div class="kv-label">Microcode Rev</div><div class="kv-value mono">${esc(cpu.microcodeRevision || 'Unknown')}</div></div>
+          <div><div class="kv-label">Cores / Threads</div><div class="kv-value mono">${esc(cpu.cores || '-')}C / ${esc(cpu.logicalProcessors || '-')}T (${esc(cpu.socket || '-')})</div></div>
+          <div><div class="kv-label">System Model</div><div class="kv-value mono cell-wrap">${esc(`${sys.manufacturer || ''} ${sys.model || ''}`.trim() || '-')}</div></div>
+          <div><div class="kv-label">Motherboard</div><div class="kv-value mono cell-wrap">${esc(`${sys.boardMfg || ''} ${sys.boardProduct || ''}`.trim() || '-')}</div></div>
+          <div><div class="kv-label">Current BIOS</div><div class="kv-value mono">${esc(sys.smbiosVer || '-')} (${esc(sys.biosDate || '-')}, ${esc(sys.biosAgeYears || 0)}y)</div></div>
+          <div><div class="kv-label">BIOS Vendor / Serial</div><div class="kv-value mono cell-wrap">${esc(sys.biosMfg || '-')} / ${esc(sys.serialNumber || '-')}</div></div>
+          <div><div class="kv-label">TPM</div><div class="kv-value mono">${tpm.present ? esc(`${tpm.enabled ? 'Enabled' : 'Disabled'} (${tpm.version || 'present'})`) : 'Not detected / needs admin'}</div></div>
+        </div>
+        ${oemHtml}
+        ${esrt.length ? `<div class="kv-label" style="margin-top:8px;">UEFI ESRT Firmware Resources (${esrt.length})</div><div class="table-wrap"><table class="retro-table"><thead><tr><th>Resource</th><th>Version</th><th>Date</th><th>Status</th></tr></thead><tbody>${esrtRows}</tbody></table></div>` : ''}
+      `;
+    }
+
+    if (cpuLinks) {
+      const links = Array.isArray(d.cpuBiosLinks) ? d.cpuBiosLinks : [];
+      cpuLinks.innerHTML = links.length
+        ? links.map((l) => `<button type="button" class="retro-btn compact" data-bios-open-url="${esc(l.url)}">[ ${esc(l.label)} ]</button>`).join('')
+        : '<div class="empty-inline mono">No vendor links available.</div>';
+    }
+
+    if (gpuBadge) {
+      const discreteCount = gpus.filter((g) => !g.isIntegrated).length;
+      gpuBadge.className = `badge ${discreteCount > 0 ? 'info' : ''}`;
+      gpuBadge.textContent = `${gpus.length} GPU${gpus.length === 1 ? '' : 'S'} (${discreteCount} DISCRETE)`;
+    }
+
+    if (gpuList) {
+      gpuList.innerHTML = gpus.length
+        ? gpus.map((g) => `
+          <div class="pkg-bios-gpu-item">
+            <div class="inline-actions" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <span class="mono"><b>GPU #${esc(g.index)}: ${esc(g.name || 'Display Adapter')}</b></span>
+              <span class="badge ${g.isIntegrated ? 'warning' : 'info'}">${g.isIntegrated ? 'INTEGRATED GPU' : 'DISCRETE GPU'}</span>
+            </div>
+            <div class="kv-grid" style="margin-top:6px;">
+              <div><div class="kv-label">Vendor / Partner</div><div class="kv-value mono">${esc(g.vendor || '-')} / ${esc(g.boardPartner || '-')}</div></div>
+              <div><div class="kv-label">VBIOS Version</div><div class="kv-value mono">${esc(g.vbiosVersion || 'Unavailable')}</div></div>
+              <div><div class="kv-label">PCI IDs</div><div class="kv-value mono">${esc(`VEN_${g.pciVendorId || '????'} DEV_${g.pciDeviceId || '????'}${g.pciSubsysId ? ` SUBSYS_${g.pciSubsysId}` : ''}`)}</div></div>
+              <div><div class="kv-label">Driver / VRAM</div><div class="kv-value mono">${esc(g.driverVersion || '-')} (${esc(g.driverDate || '-')}) &middot; ${esc(g.vramMb || 0)} MB</div></div>
+            </div>
+            ${g.isIntegrated ? '<div class="mono muted" style="margin-top:6px; font-size:11px;">Integrated GPU firmware updates through the motherboard UEFI/BIOS — do not flash a standalone VBIOS ROM.</div>' : ''}
+          </div>`).join('')
+        : '<div class="empty-inline mono">No graphics adapters detected.</div>';
+    }
+
+    if (gpuFlashers) {
+      gpuFlashers.innerHTML = flashers.length
+        ? `<div class="kv-label">Detected Flashers</div><div class="pkg-bios-links">${flashers.map((f) => `<span class="badge success" title="${esc(f.path)}">${esc(f.name)} (${esc(f.vendor)})</span>`).join('')}</div>`
+        : '<div class="mono muted">No local nvflash / amdvbflash detected on PATH or tools/. Browse manually or download below.</div>';
+    }
+
+    if (gpuBackups) {
+      gpuBackups.innerHTML = backups.length
+        ? `<div class="kv-label">Saved VBIOS Backups (${backups.length})</div><div class="mono" style="font-size:11px;">${backups.slice(0, 5).map((b) => `<div class="cell-wrap">${esc(b.name)} (${esc(formatBytes(b.bytes))}, ${esc(formatDate(b.modifiedAt))})</div>`).join('')}</div>`
+        : '<div class="mono muted">No saved VBIOS backups in backups/bios/ yet.</div>';
+    }
+
+    if (gpuLinks) {
+      const links = Array.isArray(d.gpuBiosLinks) ? d.gpuBiosLinks : [];
+      gpuLinks.innerHTML = links.length
+        ? links.map((l) => `<button type="button" class="retro-btn compact" data-bios-open-url="${esc(l.url)}">[ ${esc(l.label)} ]</button>`).join('')
+        : '<div class="empty-inline mono">No GPU vendor links available.</div>';
+    }
+
+    if (gpuSelect) {
+      const curIdx = Number(localState.gpuSelectedIndex) || 0;
+      gpuSelect.innerHTML = gpus.length
+        ? gpus.map((g) => `<option value="${esc(g.index)}"${Number(g.index) === curIdx ? ' selected' : ''}>GPU #${esc(g.index)}: ${esc(g.name)} (${g.isIntegrated ? 'iGPU' : esc(g.vendor)})</option>`).join('')
+        : '<option value="0">No GPU detected</option>';
+      if (gpus.length && !gpus.some((g) => Number(g.index) === curIdx)) {
+        const firstDiscrete = gpus.find((g) => !g.isIntegrated) || gpus[0];
+        localState.gpuSelectedIndex = Number(firstDiscrete.index) || 0;
+        gpuSelect.value = String(localState.gpuSelectedIndex);
+      }
+    }
+
+    const cpuPathEl = q('pkg-bios-cpu-path');
+    if (cpuPathEl && cpuPathEl.value !== localState.cpuPkgPath) cpuPathEl.value = localState.cpuPkgPath;
+    const gpuPathEl = q('pkg-bios-gpu-path');
+    if (gpuPathEl && gpuPathEl.value !== localState.gpuPkgPath) gpuPathEl.value = localState.gpuPkgPath;
+    const gpuFlasherEl = q('pkg-bios-gpu-flasher');
+    if (gpuFlasherEl && gpuFlasherEl.value !== localState.gpuFlasherPath) gpuFlasherEl.value = localState.gpuFlasherPath;
+
+    renderBiosVerifyBox('pkg-bios-cpu-verify', localState.cpuPkgInspect, localState.cpuPkgPreview);
+    const backupsNow = backups.length;
+    const gpuExtra = (localState.gpuPkgInspect && backupsNow === 0)
+      ? ['No saved VBIOS backup exists yet. Back up your current VBIOS before flashing!']
+      : [];
+    renderBiosVerifyBox('pkg-bios-gpu-verify', localState.gpuPkgInspect, localState.gpuPkgPreview, gpuExtra);
+    renderBiosActionButtons();
+  }
+
+  function renderBiosWuResults() {
+    const card = q('pkg-bios-wu-card');
+    const badge = q('pkg-bios-wu-badge');
+    const out = q('pkg-bios-wu-out');
+    if (!card || !out) return;
+    const res = localState.biosWuData;
+    if (!res) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+    const data = (res.data && typeof res.data === 'object') ? res.data : {};
+    const fw = Array.isArray(data.firmwareUpdates) ? data.firmwareUpdates : [];
+    const disp = Array.isArray(data.displayDriverUpdates) ? data.displayDriverUpdates : [];
+    if (badge) {
+      const tone = res.status === 'ok' ? (fw.length ? 'info' : 'success') : 'warning';
+      badge.className = `badge ${tone}`;
+      badge.textContent = `${fw.length} FW / ${disp.length} GPU`;
+    }
+    const renderRows = (list) => list.map((u) => `
+      <tr>
+        <td class="cell-wrap">${esc(u.title || '-')}</td>
+        <td class="cell-mono">${esc(u.driverClass || '-')}</td>
+        <td class="cell-wrap">${esc(u.manufacturer || '-')}</td>
+        <td class="cell-mono">${esc(formatDate(u.driverDate))}</td>
+      </tr>`).join('');
+    out.innerHTML = `
+      <div class="mono muted" style="margin-bottom:8px;">${esc(res.summary || '')}</div>
+      ${fw.length ? `<div class="kv-label">Firmware / BIOS Updates</div><div class="table-wrap"><table class="retro-table"><thead><tr><th>Title</th><th>Class</th><th>Manufacturer</th><th>Date</th></tr></thead><tbody>${renderRows(fw)}</tbody></table></div>` : '<div class="mono muted">No pending Windows Update firmware/BIOS packages found.</div>'}
+      ${disp.length ? `<div class="kv-label" style="margin-top:10px;">Display Driver Updates</div><div class="table-wrap"><table class="retro-table"><thead><tr><th>Title</th><th>Class</th><th>Manufacturer</th><th>Date</th></tr></thead><tbody>${renderRows(disp)}</tbody></table></div>` : ''}
+    `;
+  }
+
+  async function refreshBiosInfo() {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.inspectBios !== 'function') {
+      toast('BIOS inspection IPC bridge is unavailable', 'error');
+      return;
+    }
+    localState.busyOp = true;
+    setBusy(1, 'SCANNING BIOS/VBIOS');
+    renderBiosActionButtons();
+    try {
+      const res = await api.inspectBios();
+      if (!res || res.status !== 'ok' || !res.data) {
+        showBanner('pkg-bios-banner', 'warning', `<span class="mono">${esc(errText(res, 'BIOS inspection failed.'))}</span>`);
+      } else {
+        localState.biosData = res.data;
+        localState.biosLoaded = true;
+        showBanner('pkg-bios-banner', 'info', `<span class="mono">${esc(res.summary || 'BIOS/VBIOS scan complete.')}</span>`);
+        toast('CPU & GPU BIOS scan complete', 'success', 2200);
+      }
+      renderBiosScreen();
+    } catch (err) {
+      showBanner('pkg-bios-banner', 'error', `<span class="mono">BIOS scan failed: ${esc(errText(err))}</span>`);
+      toast(`BIOS scan failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function checkBiosWindowsUpdates() {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.checkFirmwareUpdates !== 'function') {
+      toast('checkFirmwareUpdates API is unavailable', 'error');
+      return;
+    }
+    localState.busyOp = true;
+    setBusy(1, 'CHECKING FIRMWARE UPDATES');
+    renderBiosActionButtons();
+    try {
+      const res = await api.checkFirmwareUpdates({});
+      localState.biosWuData = res;
+      renderBiosWuResults();
+      const tone = res && res.status === 'ok' ? 'info' : 'warning';
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'Checked Windows Update.')}</span>`);
+    } catch (err) {
+      showBanner('pkg-bios-banner', 'error', `<span class="mono">Windows Update check failed: ${esc(errText(err))}</span>`);
+      toast(`Windows Update check failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function openWindowsOptionalUpdates() {
+    const api = getApi();
+    if (!api || typeof api.runBiosAction !== 'function') return;
+    try {
+      const res = await api.runBiosAction({ operation: 'OpenWindowsUpdate', mode: 'Apply' });
+      if (res && res.status === 'ok') toast('Opened Windows Optional Updates', 'success', 2200);
+      else toast(errText(res, 'Could not open Windows Optional Updates'), 'warning');
+    } catch (err) {
+      toast(`Failed to open Windows Update: ${errText(err)}`, 'error');
+    }
+  }
+
+  async function handleBitlockerHelper(op) {
+    const actionsApi = (typeof window !== 'undefined' && window.ittoolkit && window.ittoolkit.actions)
+      ? window.ittoolkit.actions
+      : null;
+    if (!actionsApi || typeof actionsApi.run !== 'function') {
+      toast('Actions IPC bridge is unavailable', 'error');
+      return;
+    }
+    const isSuspend = op === 'Suspend';
+    const ok = await confirmAction(
+      isSuspend ? 'Suspend BitLocker on C: (1 Reboot)' : 'Export BitLocker Recovery Key (C:)',
+      isSuspend
+        ? 'Temporarily suspends BitLocker protection on C: for 1 reboot so a BIOS/UEFI update does not trigger recovery mode. Export your recovery key first.'
+        : 'Writes the BitLocker recovery password protector for C: to a text file in reports/. Never logged to console or audit log.',
+      isSuspend ? 'storage_bitlocker Apply Operation=Suspend MountPoint=C: RebootCount=1' : 'storage_bitlocker Apply Operation=ExportKey MountPoint=C:',
+      isSuspend ? 'SUSPEND 1 REBOOT' : 'EXPORT KEY',
+      isSuspend
+    );
+    if (!ok) return;
+    localState.busyOp = true;
+    setBusy(1, isSuspend ? 'SUSPENDING BITLOCKER' : 'EXPORTING BITLOCKER KEY');
+    try {
+      const params = isSuspend
+        ? { Operation: 'Suspend', MountPoint: 'C:', RebootCount: 1 }
+        : { Operation: 'ExportKey', MountPoint: 'C:' };
+      const res = await actionsApi.run('storage_bitlocker', 'Apply', params);
+      const tone = res && res.status === 'ok' ? 'info' : 'warning';
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'BitLocker action completed.')}</span>`);
+      toast((res && res.summary) || 'BitLocker updated', res && res.status === 'ok' ? 'success' : 'warning', 3600);
+      if (isSuspend && res && res.status === 'ok') {
+        localState.busyOp = false;
+        setBusy(-1);
+        await refreshBiosInfo();
+        return;
+      }
+    } catch (err) {
+      toast(`BitLocker error: ${errText(err)}`, 'error');
+    } finally {
+      if (localState.busyOp) {
+        localState.busyOp = false;
+        setBusy(-1);
+      }
+      renderBiosActionButtons();
+    }
+  }
+
+  async function pickBiosFile(kind) {
+    const api = getApi();
+    if (!api || typeof api.pickBiosFile !== 'function') {
+      toast('File picker bridge is unavailable', 'error');
+      return;
+    }
+    try {
+      const chosen = await api.pickBiosFile(kind);
+      if (!chosen) return;
+      if (kind === 'cpu') {
+        localState.cpuPkgPath = chosen;
+        localState.cpuPkgInspect = null;
+        localState.cpuPkgPreview = null;
+        const el = q('pkg-bios-cpu-path');
+        if (el) el.value = chosen;
+        renderBiosVerifyBox('pkg-bios-cpu-verify', null, null);
+      } else if (kind === 'gpu') {
+        localState.gpuPkgPath = chosen;
+        localState.gpuPkgInspect = null;
+        localState.gpuPkgPreview = null;
+        const el = q('pkg-bios-gpu-path');
+        if (el) el.value = chosen;
+        renderBiosVerifyBox('pkg-bios-gpu-verify', null, null);
+      } else if (kind === 'flasher') {
+        localState.gpuFlasherPath = chosen;
+        const el = q('pkg-bios-gpu-flasher');
+        if (el) el.value = chosen;
+      }
+      renderBiosActionButtons();
+    } catch (err) {
+      toast(`File picker error: ${errText(err)}`, 'error');
+    }
+  }
+
+  async function verifyBiosPackage(target) {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.inspectBiosPackage !== 'function' || typeof api.runBiosAction !== 'function') {
+      toast('BIOS verification API is unavailable', 'error');
+      return;
+    }
+    const inputEl = q(target === 'cpu' ? 'pkg-bios-cpu-path' : 'pkg-bios-gpu-path');
+    const pkgPath = String((inputEl && inputEl.value) || '').trim();
+    if (!pkgPath) {
+      toast(`Select a ${target.toUpperCase()} BIOS file first`, 'warning');
+      return;
+    }
+    if (target === 'cpu') localState.cpuPkgPath = pkgPath;
+    else localState.gpuPkgPath = pkgPath;
+    const flasherEl = q('pkg-bios-gpu-flasher');
+    const flasherPath = target === 'gpu' ? String((flasherEl && flasherEl.value) || '').trim() : '';
+    if (target === 'gpu') localState.gpuFlasherPath = flasherPath;
+
+    localState.busyOp = true;
+    setBusy(1, `VERIFYING ${target.toUpperCase()} BIOS`);
+    renderBiosActionButtons();
+    try {
+      const inspectRes = await api.inspectBiosPackage(pkgPath);
+      const previewRes = await api.runBiosAction({
+        operation: target === 'cpu' ? 'LaunchCpuBiosUpdater' : 'LaunchGpuBiosUpdater',
+        mode: 'Preview',
+        packagePath: pkgPath,
+        flasherPath: target === 'gpu' ? flasherPath : '',
+        gpuIndex: Number(localState.gpuSelectedIndex) || 0,
+        confirmDangerous: false,
+      });
+      if (target === 'cpu') {
+        localState.cpuPkgInspect = inspectRes;
+        localState.cpuPkgPreview = previewRes;
+        renderBiosVerifyBox('pkg-bios-cpu-verify', inspectRes, previewRes);
+      } else {
+        localState.gpuPkgInspect = inspectRes;
+        localState.gpuPkgPreview = previewRes;
+        const backupsCount = (localState.biosData && Array.isArray(localState.biosData.backups)) ? localState.biosData.backups.length : 0;
+        const extra = backupsCount === 0 ? ['No saved VBIOS backup exists yet. Back up your current VBIOS before flashing!'] : [];
+        renderBiosVerifyBox('pkg-bios-gpu-verify', inspectRes, previewRes, extra);
+      }
+      if (previewRes && (previewRes.status === 'fail' || previewRes.status === 'error')) {
+        toast(previewRes.summary || 'Verification blocked this package', 'error', 4200);
+      } else {
+        toast('Package verified — review SHA-256 & warnings before launching', 'info', 2800);
+      }
+    } catch (err) {
+      toast(`Verification failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function openTypedBiosConfirm({ title, warningHtml, phrase, okLabel }) {
+    return openFormModal({
+      title,
+      html: `
+        <div class="callout error" style="margin-bottom:10px;">
+          <span class="mono">${warningHtml}</span>
+        </div>
+        <label class="pkg-check-row mono">
+          <input id="pkg-bios-confirm-chk" type="checkbox" />
+          <span>I confirm power is stable, data is backed up, and I accept firmware update risk.</span>
+        </label>
+        <div class="form-field" style="margin-top:8px;">
+          <label for="pkg-bios-confirm-txt">Type <span class="mono"><b>${esc(phrase)}</b></span> to confirm</label>
+          <input id="pkg-bios-confirm-txt" type="text" placeholder="${esc(phrase)}" autocomplete="off" />
+        </div>
+        <div id="pkg-bios-confirm-err" class="callout error hidden" style="margin-top:8px;"></div>
+      `,
+      okLabel,
+      onConfirm: (body) => {
+        const chk = body.querySelector('#pkg-bios-confirm-chk');
+        const txt = body.querySelector('#pkg-bios-confirm-txt');
+        const err = body.querySelector('#pkg-bios-confirm-err');
+        if (!chk || !chk.checked) {
+          err.textContent = 'Check the confirmation box before continuing.';
+          err.classList.remove('hidden');
+          return false;
+        }
+        if (String((txt && txt.value) || '').trim() !== phrase) {
+          err.textContent = `Type "${phrase}" exactly to proceed.`;
+          err.classList.remove('hidden');
+          return false;
+        }
+        return true;
+      },
+    });
+  }
+
+  async function launchCpuBiosUpdater() {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.runBiosAction !== 'function') return;
+    const pkgPath = String(localState.cpuPkgPath || (q('pkg-bios-cpu-path') && q('pkg-bios-cpu-path').value) || '').trim();
+    if (!pkgPath || !localState.cpuPkgInspect) {
+      toast('Verify a CPU BIOS package first', 'warning');
+      return;
+    }
+    const blStatus = localState.biosData && localState.biosData.preflight && localState.biosData.preflight.bitlocker
+      ? localState.biosData.preflight.bitlocker.status
+      : '';
+    const blWarn = blStatus === 'active' ? ' <b>WARNING: BitLocker is currently ACTIVE on C:!</b> Suspend it first to avoid recovery prompts.' : '';
+    const confirmed = await openTypedBiosConfirm({
+      title: 'Launch CPU / System BIOS Updater',
+      warningHtml: `Launching <b>${esc(localState.cpuPkgInspect.data.fileName || pkgPath)}</b> starts the vendor firmware updater UI. Power loss during flashing can brick the motherboard.${blWarn}`,
+      phrase: 'UPDATE CPU BIOS',
+      okLabel: 'LAUNCH UPDATER',
+    });
+    if (!confirmed) return;
+
+    localState.busyOp = true;
+    setBusy(1, 'LAUNCHING CPU BIOS UPDATER');
+    renderBiosActionButtons();
+    try {
+      const res = await api.runBiosAction({
+        operation: 'LaunchCpuBiosUpdater',
+        mode: 'Apply',
+        packagePath: pkgPath,
+        confirmDangerous: true,
+      });
+      const tone = res && res.status === 'ok' ? 'info' : (res && res.status === 'warn' ? 'warning' : 'error');
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'BIOS launch result received.')}</span>`);
+      toast((res && res.summary) || 'BIOS updater finished', res && res.status === 'ok' ? 'success' : 'warning', 4500);
+    } catch (err) {
+      showBanner('pkg-bios-banner', 'error', `<span class="mono">CPU BIOS launch failed: ${esc(errText(err))}</span>`);
+      toast(`CPU BIOS launch failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function rebootToUefiSetup() {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.runBiosAction !== 'function') return;
+    const confirmed = await openTypedBiosConfirm({
+      title: 'Reboot to UEFI Firmware Setup',
+      warningHtml: 'This schedules <b>shutdown.exe /r /fw /t 5</b> to restart this computer directly into UEFI BIOS Setup in 5 seconds. Save all open work first.',
+      phrase: 'REBOOT TO UEFI',
+      okLabel: 'REBOOT NOW',
+    });
+    if (!confirmed) return;
+
+    localState.busyOp = true;
+    setBusy(1, 'REBOOTING TO UEFI');
+    renderBiosActionButtons();
+    try {
+      const res = await api.runBiosAction({
+        operation: 'RebootToUefi',
+        mode: 'Apply',
+        confirmDangerous: true,
+      });
+      const tone = res && res.status === 'ok' ? 'warning' : 'error';
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'UEFI reboot request sent.')}</span>`);
+      toast((res && res.summary) || 'Reboot scheduled', res && res.status === 'ok' ? 'warning' : 'error', 4500);
+    } catch (err) {
+      toast(`Reboot to UEFI failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function runGpuBackup(mode) {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.runBiosAction !== 'function') return;
+    const gpuIndex = Number(localState.gpuSelectedIndex) || 0;
+    const flasherEl = q('pkg-bios-gpu-flasher');
+    const flasherPath = String((flasherEl && flasherEl.value) || '').trim();
+    localState.gpuFlasherPath = flasherPath;
+
+    if (mode === 'Apply') {
+      const ok = await confirmAction(
+        'Backup GPU VBIOS',
+        `Read and save the current VBIOS ROM from GPU #${gpuIndex} into backups/bios/ using NVFlash/AMDVBFlash.`,
+        `BackupGpuVbios gpuIndex=${gpuIndex}${flasherPath ? ` flasher="${flasherPath}"` : ' (auto-detected)'}`,
+        'BACKUP VBIOS',
+        false
+      );
+      if (!ok) return;
+    }
+
+    localState.busyOp = true;
+    setBusy(1, mode === 'Preview' ? 'PREVIEWING VBIOS BACKUP' : 'BACKING UP VBIOS');
+    renderBiosActionButtons();
+    try {
+      const res = await api.runBiosAction({
+        operation: 'BackupGpuVbios',
+        mode,
+        gpuIndex,
+        flasherPath,
+        confirmDangerous: false,
+      });
+      const tone = res && res.status === 'ok' ? 'info' : (res && res.status === 'warn' ? 'warning' : 'error');
+      const cmdNote = (res && res.data && res.data.command) ? ` | ${res.data.command}` : '';
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'Backup result received.')}${esc(cmdNote)}</span>`);
+      toast((res && res.summary) || `Backup ${mode} done`, res && res.status === 'ok' ? 'success' : 'warning', 3800);
+      if (mode === 'Apply' && res && res.status === 'ok' && res.data && Array.isArray(res.data.backups) && localState.biosData) {
+        localState.biosData.backups = res.data.backups;
+        renderBiosScreen();
+      }
+    } catch (err) {
+      toast(`VBIOS backup failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
+    }
+  }
+
+  async function launchGpuBiosUpdate() {
+    if (localState.busyOp) return;
+    const api = getApi();
+    if (!api || typeof api.runBiosAction !== 'function') return;
+    const pkgPath = String(localState.gpuPkgPath || (q('pkg-bios-gpu-path') && q('pkg-bios-gpu-path').value) || '').trim();
+    const flasherPath = String(localState.gpuFlasherPath || (q('pkg-bios-gpu-flasher') && q('pkg-bios-gpu-flasher').value) || '').trim();
+    const gpuIndex = Number(localState.gpuSelectedIndex) || 0;
+    if (!pkgPath || !localState.gpuPkgInspect) {
+      toast('Verify a GPU BIOS updater or ROM first', 'warning');
+      return;
+    }
+    const backupsCount = (localState.biosData && Array.isArray(localState.biosData.backups)) ? localState.biosData.backups.length : 0;
+    const backupWarn = backupsCount === 0 ? ' <b>WARNING: No saved VBIOS backup found yet!</b>' : '';
+    const confirmed = await openTypedBiosConfirm({
+      title: 'Launch GPU BIOS (VBIOS) Update',
+      warningHtml: `Flashing GPU #${esc(gpuIndex)} with <b>${esc(localState.gpuPkgInspect.data.fileName || pkgPath)}</b> is irreversible without a working backup or dual-BIOS switch. No mismatch override flags (-6/-f) are passed.${backupWarn}`,
+      phrase: 'UPDATE GPU BIOS',
+      okLabel: 'LAUNCH UPDATE',
+    });
+    if (!confirmed) return;
+
+    localState.busyOp = true;
+    setBusy(1, 'LAUNCHING GPU BIOS UPDATE');
+    renderBiosActionButtons();
+    try {
+      const res = await api.runBiosAction({
+        operation: 'LaunchGpuBiosUpdater',
+        mode: 'Apply',
+        packagePath: pkgPath,
+        flasherPath,
+        gpuIndex,
+        confirmDangerous: true,
+      });
+      const tone = res && res.status === 'ok' ? 'info' : (res && res.status === 'warn' ? 'warning' : 'error');
+      showBanner('pkg-bios-banner', tone, `<span class="mono">${esc((res && res.summary) || 'GPU BIOS launch result received.')}</span>`);
+      toast((res && res.summary) || 'GPU BIOS updater launched', res && res.status === 'ok' ? 'success' : 'warning', 4500);
+    } catch (err) {
+      showBanner('pkg-bios-banner', 'error', `<span class="mono">GPU BIOS launch failed: ${esc(errText(err))}</span>`);
+      toast(`GPU BIOS launch failed: ${errText(err)}`, 'error');
+    } finally {
+      localState.busyOp = false;
+      setBusy(-1);
+      renderBiosActionButtons();
     }
   }
 
@@ -1520,12 +2373,33 @@
         return;
       }
 
+      const urlBtn = e.target.closest('[data-bios-open-url]');
+      if (urlBtn) {
+        openHttpsUrl(urlBtn.dataset.biosOpenUrl);
+        return;
+      }
+
       const btn = e.target.closest('button');
       if (!btn || !btn.id) return;
       switch (btn.id) {
         case 'pkg-btn-scan': scanUpdates(); break;
         case 'pkg-btn-bulk': runBulkUpdate(); break;
         case 'pkg-btn-select-all': toggleSelectAll(); break;
+        case 'pkg-btn-bios-scan': refreshBiosInfo(); break;
+        case 'pkg-btn-bios-wu': checkBiosWindowsUpdates(); break;
+        case 'pkg-btn-bios-wu-open': openWindowsOptionalUpdates(); break;
+        case 'pkg-btn-bios-bl-suspend': handleBitlockerHelper('Suspend'); break;
+        case 'pkg-btn-bios-bl-export': handleBitlockerHelper('ExportKey'); break;
+        case 'pkg-btn-bios-cpu-browse': pickBiosFile('cpu'); break;
+        case 'pkg-btn-bios-cpu-verify': verifyBiosPackage('cpu'); break;
+        case 'pkg-btn-bios-cpu-launch': launchCpuBiosUpdater(); break;
+        case 'pkg-btn-bios-uefi': rebootToUefiSetup(); break;
+        case 'pkg-btn-bios-flasher-browse': pickBiosFile('flasher'); break;
+        case 'pkg-btn-bios-backup-preview': runGpuBackup('Preview'); break;
+        case 'pkg-btn-bios-backup': runGpuBackup('Apply'); break;
+        case 'pkg-btn-bios-gpu-browse': pickBiosFile('gpu'); break;
+        case 'pkg-btn-bios-gpu-verify': verifyBiosPackage('gpu'); break;
+        case 'pkg-btn-bios-gpu-launch': launchGpuBiosUpdate(); break;
         case 'pkg-btn-sources-refresh': refreshSourcesAndCache(); break;
         case 'pkg-btn-cache-refresh': refreshSourcesAndCache(); break;
         case 'pkg-btn-baselines-refresh': refreshBaselines(); break;
@@ -1540,6 +2414,12 @@
     });
 
     localState.root.addEventListener('change', (e) => {
+      if (e.target && e.target.id === 'pkg-bios-gpu-select') {
+        localState.gpuSelectedIndex = Number(e.target.value) || 0;
+        localState.gpuPkgPreview = null;
+        renderBiosActionButtons();
+        return;
+      }
       const selCb = e.target.closest('[data-pkg-select]');
       if (!selCb) return;
       const pkgId = selCb.dataset.pkgSelect;
@@ -1550,9 +2430,24 @@
     });
 
     localState.root.addEventListener('input', (e) => {
-      if (e.target && e.target.id === 'pkg-search-input') {
+      if (!e.target || !e.target.id) return;
+      if (e.target.id === 'pkg-search-input') {
         localState.searchQuery = e.target.value || '';
         renderUpdatesTable();
+      } else if (e.target.id === 'pkg-bios-cpu-path') {
+        localState.cpuPkgPath = e.target.value || '';
+        localState.cpuPkgInspect = null;
+        localState.cpuPkgPreview = null;
+        renderBiosActionButtons();
+      } else if (e.target.id === 'pkg-bios-gpu-path') {
+        localState.gpuPkgPath = e.target.value || '';
+        localState.gpuPkgInspect = null;
+        localState.gpuPkgPreview = null;
+        renderBiosActionButtons();
+      } else if (e.target.id === 'pkg-bios-gpu-flasher') {
+        localState.gpuFlasherPath = e.target.value || '';
+        localState.gpuPkgPreview = null;
+        renderBiosActionButtons();
       }
     });
   }
@@ -1590,7 +2485,9 @@
     },
     onShow(ctx) {
       if (!ensureMounted(ctx)) return;
-      if (localState.activeTab === 'sources' && !localState.sourcesLoaded) {
+      if (localState.activeTab === 'bios' && !localState.biosLoaded) {
+        refreshBiosInfo();
+      } else if (localState.activeTab === 'sources' && !localState.sourcesLoaded) {
         refreshSourcesAndCache();
       } else if (localState.activeTab === 'baselines' && !localState.baselinesLoaded) {
         refreshBaselines();

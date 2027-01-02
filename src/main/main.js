@@ -34,6 +34,8 @@ const {
   validateMaintenanceRecord,
   validateProvisioningRequest,
   validateWinPeUsbRequest,
+  validateBiosFilePath,
+  validateBiosActionReq,
 } = require('./ipc/validators');
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -734,6 +736,47 @@ function registerIpc() {
       clean.taskName = cfg.taskName;
     }
     return [clean];
+  });
+  handleIpc('packages:inspectBios', () => engine.packages.inspectBiosFirmware());
+  handleIpc('packages:checkFirmwareUpdates', (_e, opts) => engine.packages.checkWindowsFirmwareUpdates(opts), ([opts]) => {
+    if (opts === undefined || opts === null) return [{}];
+    if (!isPlainObject(opts)) throw new Error('packages:checkFirmwareUpdates opts must be a plain object');
+    const clean = {};
+    if (opts.offlineMode !== undefined && opts.offlineMode !== null) {
+      if (typeof opts.offlineMode !== 'boolean') throw new Error('offlineMode must be a boolean');
+      clean.offlineMode = opts.offlineMode;
+    }
+    return [clean];
+  });
+  handleIpc('packages:inspectBiosPackage', (_e, packagePath) => engine.packages.inspectBiosPackage(packagePath), ([packagePath]) => [
+    validateBiosFilePath(packagePath, 'packagePath'),
+  ]);
+  handleIpc('packages:runBiosAction', (_e, req) => engine.packages.runBiosAction(req), ([req]) => [
+    validateBiosActionReq(req),
+  ]);
+  handleIpc('packages:pickBiosFile', async (_e, kind) => {
+    const filterMap = {
+      cpu: [{ name: 'CPU/System BIOS Files', extensions: ['exe', 'msi', 'cab', 'cap', 'bin', 'rom', 'bio', 'fd'] }],
+      gpu: [{ name: 'GPU VBIOS / Firmware Files', extensions: ['exe', 'rom', 'bin'] }],
+      flasher: [{ name: 'GPU Flasher Executables', extensions: ['exe'] }],
+    };
+    const titleMap = {
+      cpu: 'Select CPU / System BIOS Package',
+      gpu: 'Select GPU BIOS (VBIOS) Updater or ROM',
+      flasher: 'Select GPU Flasher Executable (NVFlash / AMDVBFlash)',
+    };
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: titleMap[kind] || 'Select BIOS File',
+      properties: ['openFile'],
+      filters: filterMap[kind] || filterMap.cpu,
+    });
+    if (res.canceled || !res.filePaths || !res.filePaths.length) return '';
+    return res.filePaths[0];
+  }, ([kind = 'cpu']) => {
+    if (kind !== 'cpu' && kind !== 'gpu' && kind !== 'flasher') {
+      throw new Error(`Invalid BIOS picker kind: ${String(kind)}`);
+    }
+    return [kind];
   });
 
   // ── M4: Hardware (Drivers & Printers) ──────────────────────────────────────

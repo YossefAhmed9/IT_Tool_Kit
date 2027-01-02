@@ -79,13 +79,13 @@ jobs:
           };
           console.log(summary);
           if (
-            m.actions.length !== 73 || m.errors.length > 0 ||
+            m.actions.length !== 74 || m.errors.length > 0 ||
             wf.workflows.length !== 11 || wf.errors.length > 0 ||
             summary.baselines !== 5 ||
             summary.provisioningProfiles !== 6 ||
             summary.healthScoreWeightSum !== 100 ||
             summary.integrations !== 8 || summary.integrationErrors.length > 0 ||
-            !i.ok || i.checkedCount !== 128
+            !i.ok || i.checkedCount !== 129
           ) process.exit(1);
           "
 
