@@ -1,0 +1,533 @@
+{
+  "version": "1.1.57",
+  "topLevelOk": true,
+  "commands": {
+    "DevicePower": {
+      "supported": true,
+      "flags": [
+        "--wake",
+        "--id",
+        "--sleep",
+        "--reset",
+        "--off",
+        "--amtoff",
+        "--amton",
+        "--amtreset"
+      ],
+      "snippet": "Perform power operations on remote devices, Example usages:\n\n  MeshCtrl DevicePower --wake --id deviceid\n  MeshCtrl DevicePower --sleep --id deviceid\n  MeshCtrl DevicePower --reset --id deviceid\n  MeshCtrl DevicePower --off --id deviceid1,deviceid2\n\nNote that some power operations may take up to a minute to execute.\n\nRequired arguments:\n\n  --id [deviceid1,deviceid2]    - Device identifiers.\n\nOptional arguments:\n\n  --wake                        - Attempt to wake up the remote device.\n  --reset                       - Attempt to remote the remote device.\n  --sleep                       - Attempt to place the remote device in low power mode.\n  --off                         - Attempt to power off the remote device.\n  --amtoff                      - Attempt to power off the remote device using Intel AMT."
+    },
+    "DeviceMessage": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--msg",
+        "--title",
+        "--timeout"
+      ],
+      "snippet": "Display a message on the remote device, Example usages:\n\n  MeshCtrl DeviceMessage --id deviceid --msg \"message\"\n  MeshCtrl DeviceMessage --id deviceid --msg \"message\" --title \"title\"\n  MeshCtrl DeviceMessage --id deviceid --msg \"message\" --title \"title\" --timeout 120000\n\nRequired arguments:\n\n  --id [deviceid]          - The device identifier.\n  --msg [message]          - The message to display.\n\nOptional arguments:\n\n  --title [title]          - Messagebox title, default is \"MeshCentral\".\n  --timeout [miliseconds]  - After timeout messagebox vanishes, 0 keeps messagebox open until closed manually, default is 120000 (2 Minutes)."
+    },
+    "GroupMessage": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--msg",
+        "--title",
+        "--timeout"
+      ],
+      "snippet": "Open a message box on remote devices in a specific device group, Example usages:\n\n  MeshCtrl GroupMessage --id devicegroupid --msg \"message\"\n  MeshCtrl GroupMessage --id devicegroupid --msg \"message\" --title \"title\"\n  MeshCtrl GroupMessage --id devicegroupid --msg \"message\" --title \"title\" --timeout 120000\n\nRequired arguments:\n\n  --id [devicegroupid]     - The device identifier.\n  --msg [message]          - The message to display.\n\nOptional arguments:\n\n  --title [title]          - Messagebox title, default is \"MeshCentral\".\n  --timeout [miliseconds]  - After timeout messagebox vanishes, 0 keeps messagebox open until closed manually, default is 120000 (2 Minutes)."
+    },
+    "DeviceToast": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--msg",
+        "--title"
+      ],
+      "snippet": "Display a toast message on the remote device, Example usages:\n\n  MeshCtrl DeviceToast --id deviceid --msg \"message\"\n  MeshCtrl DeviceToast --id deviceid --msg \"message\" --title \"title\"\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --msg [message]        - The message to display.\n\nOptional arguments:\n\n  --title [title]        - Toast title, default is \"MeshCentral\"."
+    },
+    "GroupToast": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--msg",
+        "--title"
+      ],
+      "snippet": "Display a toast notification on remote devices in a specific device group, Example usages:\n\n  MeshCtrl GroupToast --id devicegroupid --msg \"message\"\n  MeshCtrl GroupToast --id devicegroupid --msg \"message\" --title \"title\"\n\nRequired arguments:\n\n  --id [devicegroupid]   - The device identifier.\n  --msg [message]        - The message to display.\n\nOptional arguments:\n\n  --title [title]        - Toast title, default is \"MeshCentral\"."
+    },
+    "DeviceOpenUrl": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--openurl"
+      ],
+      "snippet": "Open a web page on a remote device, Example usages:\n\n  MeshCtrl DeviceOpenUrl --id deviceid --openurl http://meshcentral.com\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --openurl [url]        - Link to the web page."
+    },
+    "RunCommand": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--run",
+        "--powershell",
+        "--reply",
+        "--runasuser",
+        "--runasuseronly"
+      ],
+      "snippet": "Run a shell command on a remote device, Example usages:\n\n  MeshCtrl RunCommand --id deviceid --run \"command\"\n  MeshCtrl RunCommand --id deviceid --run \"command\" --powershell\n  MeshCtrl RunCommand --id deviceid --run \"command\" --reply\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --run \"[command]\"    - Shell command to execute on the remote device.\n\nOptional arguments:\n\n  --powershell           - Run in Windows PowerShell.\n  --runasuser            - Attempt to run the command as logged in user.\n  --runasuseronly        - Only run the command as the logged in user.\n  --reply                - Return with the output from running the command."
+    },
+    "Shell": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--powershell"
+      ],
+      "snippet": "Access a command shell on a remote device, Example usages:\n\n  MeshCtrl Shell --id deviceid\n  MeshCtrl Shell --id deviceid --powershell\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n\nOptional arguments:\n\n  --powershell           - Run a Windows PowerShell."
+    },
+    "Upload": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--file",
+        "--target"
+      ],
+      "snippet": "Upload a local file to a remote device, Example usages:\n\n  MeshCtrl Upload --id deviceid --file sample.txt --target c:\\\n  MeshCtrl Upload --id deviceid --file sample.txt --target /tmp\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --file [localfile]     - The local file to upload.\n  --target [remotepath]  - The remote path to upload the file to."
+    },
+    "Download": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--file",
+        "--target"
+      ],
+      "snippet": "Download a file from a remote device, Example usages:\n\n  MeshCtrl Download --id deviceid --file C:\\sample.txt --target c:\\temp\n  MeshCtrl Download --id deviceid --file /tmp/sample.txt --target /tmp\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --file [remotefile]    - The remote file to download.\n\nOptional arguments:\n\n  --target [localpath]   - The local path to download the file to."
+    },
+    "WebRelay": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--type",
+        "--port"
+      ],
+      "snippet": "Generate a webrelay URL to access a HTTP/HTTPS service on a remote device, Example usages:\n\n  MeshCtrl WebRelay --id deviceid --type http --port 80\n  MeshCtrl WebRelay --id deviceid --type https --port 443\n\nRequired arguments:\n\n  --id [deviceid]     - The device identifier.\n  --type [http,https]   - Type of relay from remote device, http or https.\n\nOptional arguments:\n\n  --port [portnumber]   - Set alternative port for http or https, default is 80 for http and 443 for https."
+    },
+    "DeviceSharing": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--remove",
+        "--add",
+        "--start",
+        "--duration",
+        "--daily",
+        "--type",
+        "--consent",
+        "--port",
+        "--viewonly",
+        "--end",
+        "--weekly"
+      ],
+      "snippet": "List sharing links for a specified device, Example usages:\n\n  MeshCtrl DeviceSharing --id deviceid\n  MeshCtrl DeviceSharing --id deviceid --remove abcdef\n  MeshCtrl DeviceSharing --id deviceid --add Guest --start 2027-01-02T20:51:58 --duration 30\n  MeshCtrl DeviceSharing --id deviceid --add Guest --start 2027-01-02T20:51:58 --duration 30 --daily\n  MeshCtrl DeviceSharing --id deviceid --add Guest --type desktop,terminal --consent prompt\n  MeshCtrl DeviceSharing --id deviceid --add Guest --type http --port 80\n\nRequired arguments:\n\n  --id [deviceid]                - The device identifier.\n\nOptional arguments:\n\n  --remove [shareid]                         - Remove a device sharing link.\n  --add [guestname]                          - Add a device sharing link.\n  --type [desktop,terminal,files,http,https] - Type of sharing to add, can be combined. default is desktop.\n  --viewonly                                 - Make desktop sharing view only.\n  --consent [notify,prompt,none]             - Consent flags, default is notify."
+    },
+    "ListDevices": {
+      "supported": true,
+      "flags": [
+        "--json",
+        "--id",
+        "--group",
+        "--count",
+        "--csv",
+        "--filter",
+        "--filterid",
+        "--details"
+      ],
+      "snippet": "List devices. Example usages:\n\n  MeshCtrl ListDevices\n  MeshCtrl ListDevices -id [groupid] --json\n\nOptional arguments:\n\n  --id [groupid]         - Filter by group identifier (or --group).\n  --group [groupname]    - Filter by group name (or --id).\n  --count                - Only return the device count.\n  --json                 - Show result as JSON.\n  --csv                  - Show result as comma separated values.\n  --filter \"[filter]\"  - Filter devices using a filter string.\n     \"x\"                  - Devices with \"x\" in the name.\n     \"user:x or u:x\"      - Devices with \"x\" in the name of currently logged in user.\n     \"ip:x\"               - Devices \"x\" IP address.\n     \"group:x or g:x\"     - Devices with \"x\" in device group name.\n     \"tag:x or t:x\"       - Devices with \"x\" in device tag.\n     \"atag:x or a:x\"      - Devices with \"x\" in device agent tag.\n     \"os:x\"               - Devices with \"x\" in the device OS description."
+    },
+    "ListDeviceGroups": {
+      "supported": true,
+      "flags": [
+        "--json",
+        "--idexists",
+        "--nameexists",
+        "--emailexists",
+        "--hex"
+      ],
+      "snippet": "List the device groups for this account. Example usages:\n\n  MeshCtrl ListDeviceGroups \n  MeshCtrl ListDeviceGroups --json\n\nOptional arguments:\n\n  --idexists [id]        - Return 1 if id exists, 0 if not.\n  --nameexists [name]    - Return id if name exists.\n  --emailexists [email]  - Return id if email exists.\n  --hex                  - Display meshid in hex format.\n  --json                 - Show result as JSON."
+    },
+    "DeviceInfo": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--json",
+        "--raw"
+      ],
+      "snippet": "Display information about a device, Example usages:\n\n  MeshCtrl DeviceInfo --id deviceid\n  MeshCtrl DeviceInfo --id deviceid --json\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n\nOptional arguments:\n\n  --raw                  - Output raw data in JSON format.\n  --json                 - Give results in JSON format."
+    },
+    "ListEvents": {
+      "supported": true,
+      "flags": [
+        "--userid",
+        "--id",
+        "--limit",
+        "--raw",
+        "--json"
+      ],
+      "snippet": "List server events optionally filtered by user or device. Example usage:\n\n  MeshCtrl ListEvents \n\nOptional arguments:\n\n  --userid [name]        - User account identifier.\n  --id [deviceid]        - The device identifier.\n  --limit [number]       - Maximum number of events to list.\n  --raw                  - Output raw data in JSON format.\n  --json                 - Give results in JSON format."
+    },
+    "ShowEvents": {
+      "supported": true,
+      "flags": [
+        "--filter"
+      ],
+      "snippet": "Show the server's event stream for this user account. Example usage:\n\n  MeshCtrl ShowEvents\n  MeshCtrl ShowEvents --filter nodeconnect\n  MeshCtrl ShowEvents --filter uicustomevent,changenode\n\nOptional arguments:\n\n  --filter [actions]    - Show only specified actions."
+    },
+    "Report": {
+      "supported": true,
+      "flags": [
+        "--type",
+        "--devicegroup",
+        "--json",
+        "--groupby",
+        "--start",
+        "--end",
+        "--showtraffic"
+      ],
+      "snippet": "Generate a CSV report, Example usages:\n\n  MeshCtrl Report --type sessions --devicegroup mesh//...\n  MeshCtrl Report --type traffic --json\n  MeshCtrl Report --type logins --groupby day\n  MeshCtrl Report --type db\n\nOptional arguments:\n\n  --start [yyyy-mm-ddThh:mm:ss] - Filter the results starting at that date. Defaults to last 24h and last week when used with --groupby day. Usable with sessions, traffic and logins\n  --end [yyyy-mm-ddThh:mm:ss]   - Filter the results ending at that date. Defaults to now. Usable with sessions, traffic and logins\n  --groupby [name]              - How to group results. Options: user, day, device. Defaults to user. User and day usable in sessions and logins, device usable in sessions.\n  --devicegroup [devicegroupid] - Filter the results by device group. Usable in sessions\n  --showtraffic                 - Add traffic data in sessions report"
+    },
+    "ServerInfo": {
+      "supported": true,
+      "flags": [
+        "--loginuser",
+        "--loginpass",
+        "--loginkeyfile",
+        "--json"
+      ],
+      "snippet": "Get information on the MeshCentral server, Example usages:\n\n  MeshCtrl ServerInfo --loginuser myaccountname --loginpass mypassword\n  MeshCtrl ServerInfo --loginuser myaccountname --loginkeyfile key.txt\n\nOptional arguments:\n\n  --json                 - Show result as JSON."
+    },
+    "ServerVersion": {
+      "supported": false,
+      "flags": [],
+      "snippet": "Get help on an action. Type:\n\n  help [action]\n\nPossible actions are: edituser, listusers, listusersessions, listdevicegroups, listdevices, listusersofdevicegroup, listevents, logintokens, serverinfo, userinfo, adduser, removeuser, adddevicegroup, removedevicegroup, editdevicegroup, broadcast, showevents, addusertodevicegroup, removeuserfromdevicegroup, addusertodevice, removeuserfromdevice, sendinviteemail, generateinvitelink, config, movetodevicegroup, deviceinfo, removedevice, editdevice, addlocaldevice, addamtdevice, addusergroup, listusergroups, removeusergroup, runcommand, shell, upload, download, deviceopenurl, devicemessage, devicetoast, addtousergroup, removefromusergroup, removeallusersfromusergroup, devicesharing, devicepower, indexagenterrorlog, agentdownload, report, grouptoast, groupmessage, webrelay.",
+      "note": "Not present in MeshCentral 1.1.57 possibleCommands; use ServerInfo --json instead."
+    },
+    "UserInfo": {
+      "supported": true,
+      "flags": [
+        "--loginuser",
+        "--loginpass",
+        "--loginkeyfile",
+        "--json"
+      ],
+      "snippet": "Get account information for the login account, Example usages:\n\n  MeshCtrl UserInfo --loginuser myaccountname --loginpass mypassword\n  MeshCtrl UserInfo --loginuser myaccountname --loginkeyfile key.txt\n\nOptional arguments:\n\n  --json                 - Show result as JSON."
+    },
+    "Help": {
+      "supported": true,
+      "flags": [],
+      "snippet": "Get help on an action. Type:\n\n  help [action]\n\nPossible actions are: edituser, listusers, listusersessions, listdevicegroups, listdevices, listusersofdevicegroup, listevents, logintokens, serverinfo, userinfo, adduser, removeuser, adddevicegroup, removedevicegroup, editdevicegroup, broadcast, showevents, addusertodevicegroup, removeuserfromdevicegroup, addusertodevice, removeuserfromdevice, sendinviteemail, generateinvitelink, config, movetodevicegroup, deviceinfo, removedevice, editdevice, addlocaldevice, addamtdevice, addusergroup, listusergroups, removeusergroup, runcommand, shell, upload, download, deviceopenurl, devicemessage, devicetoast, addtousergroup, removefromusergroup, removeallusersfromusergroup, devicesharing, devicepower, indexagenterrorlog, agentdownload, report, grouptoast, groupmessage, webrelay."
+    },
+    "EditDevice": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--name",
+        "--desc",
+        "--tags",
+        "--icon",
+        "--consent"
+      ],
+      "snippet": "Change information about a device, Example usages:\n\n  MeshCtrl EditDevice --id deviceid --name device1\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n\nOptional arguments:\n\n  --name [name]          - Change device name.\n  --desc [description]   - Change device description.\n  --tags [tag1,tags2]    - Change device tags.\n  --icon [number]        - Change the device icon (1 to 8).\n  --consent [flags]      - Sum of the following numbers:\n      1 = Desktop notify          2 = Terminal notify\n      4 = Files notify            8 = Desktop prompt\n     16 = Terminal prompt        32 = Files prompt\n     64 = Desktop privacy bar"
+    },
+    "MoveToDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--devid",
+        "--id",
+        "--group"
+      ],
+      "snippet": "Move a device to a new device group, Example usages:\n\n  MeshCtrl MoveToDeviceGroup --devid deviceid --id groupid\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n  --devid [deviceid]     - Device identifier."
+    },
+    "RemoveDevice": {
+      "supported": true,
+      "flags": [
+        "--id"
+      ],
+      "snippet": "Delete a device, Example usages:\n\n  MeshCtrl RemoveDevice --id deviceid\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier."
+    },
+    "AddLocalDevice": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--devicename",
+        "--hostname",
+        "--type"
+      ],
+      "snippet": "Add a Local Device, Example usages:\n\n  MeshCtrl AddLocalDevice --id meshid --devicename devicename --hostname hostname\n  MeshCtrl AddLocalDevice --id meshid --devicename devicename --hostname hostname --type 6\n\nRequired arguments:\n\n  --id [meshid]                - The mesh identifier.\n  --devicename [devicename]    - The device name.\n  --hostname [hostname]        - The devices hostname or ip address.\n\nOptional arguments:\n\n  --type [TypeNumber] - With the following choices:\n    type 4            - Default, Windows (RDP)\n    type 6            - Linux (SSH/SCP/VNC)\n    type 29           - macOS (SSH/SCP/VNC)"
+    },
+    "AddAmtDevice": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--devicename",
+        "--hostname",
+        "--user",
+        "--pass",
+        "--notls"
+      ],
+      "snippet": "Add an Intel AMT Device, Example usages:\n\n  MeshCtrl AddAmtDevice --id meshid --devicename devicename --hostname hostname --user admin --pass admin\n  MeshCtrl AddAmtDevice --id meshid --devicename devicename --hostname hostname --user admin --pass admin --notls\n\nRequired arguments:\n\n  --id [meshid]                - The mesh identifier.\n  --devicename [devicename]    - The device name.\n  --hostname [hostname]        - The devices hostname or ip address.\n  --user [user]                - The devices AMT username.\n  --pass [pass]                - The devices AMT password.\n\n\nOptional arguments:\n\n  --notls                      - Use No TLS Security."
+    },
+    "AddDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--name",
+        "--desc",
+        "--amtonly",
+        "--features",
+        "--consent",
+        "--agentless"
+      ],
+      "snippet": "Add a device group, Example usages:\n\n  MeshCtrl AddDeviceGroup --name newgroupname\n  MeshCtrl AddDeviceGroup --name newgroupname --desc description --amtonly\n  MeshCtrl AddDeviceGroup --name newgroupname --features 1 --consent 7\n\nRequired arguments:\n\n  --name [name]          - Name of the new group.\n\nOptional arguments:\n\n  --desc [description]   - New group description.\n  --amtonly              - New group is agent-less, Intel AMT only.\n  --agentless            - New group is agent-less only.\n  --features [number]    - Set device group features, sum of numbers below.\n     1 = Auto-Remove                 2 = Hostname Sync\n     4 = Record Sessions\n  --consent [number]     - Set device group user consent, sum of numbers below.\n     1 = Desktop notify user         2 = Terminal notify user   "
+    },
+    "EditDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--name",
+        "--desc",
+        "--consent",
+        "--invitecodes",
+        "--backgroundonly",
+        "--group",
+        "--flags",
+        "--interactiveonly"
+      ],
+      "snippet": "Edit a device group, Example usages:\n\n  MeshCtrl EditDeviceGroup --id groupid --name \"New Name\"\n  MeshCtrl EditDeviceGroup --id groupid --desc \"Description\" --consent 63\n  MeshCtrl EditDeviceGroup --id groupid --invitecodes \"code1,code2\" --backgroundonly\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n\nOptional arguments:\n\n  --name [name]          - Set new device group name.\n  --desc [description]   - Set new device group description, blank to clear.\n  --flags [number]       - Set device group flags, sum of the values below, 0 for none.\n     1 = Auto remove device on disconnect.\n     2 = Sync hostname.\n  --consent [number]     - Set device group consent options, sum of the values below, 0 for none.\n     1 = Desktop notify user."
+    },
+    "RemoveDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--group"
+      ],
+      "snippet": "Remove a device group, Example usages:\n\n  MeshCtrl RemoveDeviceGroup --id groupid\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id)."
+    },
+    "AgentDownload": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--type",
+        "--installflags"
+      ],
+      "snippet": "Download an agent of a specific type for a given device group, Example usages:\n\n  MeshCtrl AgentDownload --id groupid --type 3\n  MeshCtrl AgentDownload --id groupid --type 3 --installflags 1\n\nRequired arguments:\n\n  --type [ArchitectureNumber]   - Agent architecture number.\n  --id [groupid]                - The device group identifier.\n\nOptional arguments:\n\n  --installflags [InstallFlagsNumber] - With the following choices:\n    installflags 0                    - Default, Interactive & Background, offers connect button & install/uninstall\n    installflags 1                    - Interactive only, offers only connect button, not install/uninstall\n    installflags 2                    - Background only, offers only install/uninstall, not connect"
+    },
+    "GenerateInviteLink": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--hours",
+        "--group",
+        "--flags"
+      ],
+      "snippet": "Generate a agent invitation URL for a given group. Example usage:\n\n  MeshCtrl GenerateInviteLink --id groupid --hours 24\n  MeshCtrl GenerateInviteLink --group \"My Computers\" --hours 0\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n  --hours [hours]        - Validity period in hours or 0 for infinite.\n\nOptional arguments:\n\n  --flags [mode]         - Mode flag for link type (0 = both, 1 = interactive only, 2 = background only)"
+    },
+    "SendInviteEmail": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--message",
+        "--email",
+        "--group",
+        "--name"
+      ],
+      "snippet": "Send invitation email with instructions on how to install the mesh agent for a specific device group. Example usage:\n\n  MeshCtrl SendInviteEmail --id groupid --message \"msg\" --email user@sample.com\n  MeshCtrl SendInviteEmail --group \"My Computers\" --name \"Jack\" --email user@sample.com\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n  --email [email]        - Email address.\n\nOptional arguments:\n\n  --name (name)          - Name of recipient to be included in the email.\n  --message (msg)        - Message to be included in the email."
+    },
+    "ListUsers": {
+      "supported": true,
+      "flags": [
+        "--json",
+        "--nameexists",
+        "--filter",
+        "--idexists"
+      ],
+      "snippet": "List the account on the MeshCentral server, Example usages:\n\n  MeshCtrl ListUsers\n  MeshCtrl ListUsers --json\n  MeshCtrl ListUsers --nameexists \"bob\"\n  MeshCtrl ListUsers --filter 2fa\n\nOptional arguments:\n\n  --idexists [id]        - Return 1 if id exists, 0 if not.\n  --nameexists [name]    - Return id if name exists.\n  --filter [filter1,...] - Filter user names: 2FA, NO2FA.\n  --json                 - Show result as JSON."
+    },
+    "ListUserSessions": {
+      "supported": true,
+      "flags": [
+        "--json"
+      ],
+      "snippet": "List active user sessions on the MeshCentral server, Example usages:\n\n  MeshCtrl ListUserSessions\n  MeshCtrl ListUserSessions --json"
+    },
+    "AddUser": {
+      "supported": true,
+      "flags": [
+        "--user",
+        "--pass",
+        "--randompass",
+        "--rights",
+        "--domain",
+        "--email",
+        "--emailverified",
+        "--resetpass",
+        "--realname",
+        "--phone"
+      ],
+      "snippet": "Add a new user account. Example usages:\n\n  MeshCtrl AddUser --user newaccountname --pass newpassword\n  MeshCtrl AddUser --user newaccountname --randompass --rights full\n\nRequired arguments:\n\n  --user [name]               - New account name.\n  --pass [password]           - New account password.\n  --randompass                - Create account with a random password.\n\nOptional arguments:\n\n  --domain [domain]           - Account domain, only for cross-domain admins.\n  --email [email]             - New account email address.\n  --emailverified             - New account email is verified.\n  --resetpass                 - Request password reset on next login.\n  --realname [name]           - Set the real name for this account.\n  --phone [number]            - Set the account phone number.\n  --rights [none|full|a,b,c]  - Comma separated list of server permissions. Possible values:"
+    },
+    "EditUser": {
+      "supported": true,
+      "flags": [
+        "--userid",
+        "--rights",
+        "--realname",
+        "--domain",
+        "--email",
+        "--emailverified",
+        "--resetpass",
+        "--phone"
+      ],
+      "snippet": "Edit a user account, Example usages:\n\n  MeshCtrl EditUser --userid user --rights locked,locksettings\n  MeshCtrl EditUser --userid user --realname Jones\n\nRequired arguments:\n\n  --userid [name]             - User account identifier.\n\nOptional arguments:\n\n  --domain [domain]           - Account domain, only for cross-domain admins.\n  --email [email]             - Account email address.\n  --emailverified             - Account email is verified.\n  --resetpass                 - Request password reset on next login.\n  --realname [name]           - Set the real name for this account.\n  --phone [number]            - Set the account phone number.\n  --rights [none|full|a,b,c]  - Comma separated list of server permissions. Possible values:\n     manageusers,serverbackup,serverrestore,serverupdate,fileaccess,locked,nonewgroups,notools,usergroups,recordings,locksettings,allevents,nonewdevices"
+    },
+    "RemoveUser": {
+      "supported": true,
+      "flags": [
+        "--userid"
+      ],
+      "snippet": "Delete a user account, Example usages:\n\n  MeshCtrl RemoveUser --userid accountid\n\nRequired arguments:\n\n  --userid [id]          - Account identifier."
+    },
+    "ListUserGroups": {
+      "supported": true,
+      "flags": [
+        "--json"
+      ],
+      "snippet": "List user groups on the MeshCentral server, Example usages:\n\n  MeshCtrl ListUserGroups\n  MeshCtrl ListUserGroups --json"
+    },
+    "AddUserGroup": {
+      "supported": true,
+      "flags": [
+        "--name"
+      ],
+      "snippet": "Create a new user group, Example usages:\n\n  MeshCtrl AddUserGroup --name \"Test Group\"\n\nRequired arguments:\n\n  --name [name]          - Name of the user group."
+    },
+    "RemoveUserGroup": {
+      "supported": true,
+      "flags": [
+        "--groupid"
+      ],
+      "snippet": "Remove a user group, Example usages:\n\n  MeshCtrl RemoveUserGroup --groupid ugrp//abcdf\n\nRequired arguments:\n\n  --groupid [groupid]   - User group identifier."
+    },
+    "AddToUserGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--groupid",
+        "--rights"
+      ],
+      "snippet": "Add a user, device or device group to a user group, Example usages:\n\n  MeshCtrl AddToUserGroup --id user//abcdef --groupid ugrp//abcdf\n  MeshCtrl AddToUserGroup --id node//abcdef --groupid ugrp//abcdf --rights [rights]\n  MeshCtrl AddToUserGroup --id mesh//abcdef --groupid ugrp//abcdf --rights [rights]\n\nRequired arguments:\n\n  --id [id]             - Identifier to add.\n  --groupid [groupid]   - User group identifier.\n\nOptional arguments:\n\n  --rights [number]     - Rights granted for adding device or device group.\n                        - 4294967295 for full admin or the sum of the following numbers.\n          1 = Edit Device Group                2 = Manage Users           \n          4 = Manage Computers                 8 = Remote Control         \n         16 = Agent Console                   32 = Server Files           \n         64 = Wake Device                    128 = Set Notes              \n        256 = Remote View Only               512 = No Terminal            "
+    },
+    "RemoveFromUserGroup": {
+      "supported": true,
+      "flags": [
+        "--userid",
+        "--groupid",
+        "--id"
+      ],
+      "snippet": "Remove a user, device or device group from a user group, Example usages:\n\n  MeshCtrl RemoveUserFromUserGroup --userid user//abcdef --groupid ugrp//abcdf\n  MeshCtrl RemoveUserFromUserGroup --userid node//abcdef --groupid ugrp//abcdf\n  MeshCtrl RemoveUserFromUserGroup --userid mesh//abcdef --groupid ugrp//abcdf\n\nRequired arguments:\n\n  --id [userid]         - Identifier to remove.\n  --groupid [groupid]   - User group identifier."
+    },
+    "RemoveAllUsersFromUserGroup": {
+      "supported": true,
+      "flags": [
+        "--groupid"
+      ],
+      "snippet": "Remove all users from a user group, Example usages:\n\n  MeshCtrl RemoveAllUsersFromUserGroup --groupid ugrp//abcdf\n\nRequired arguments:\n\n  --groupid [groupid]   - User group identifier."
+    },
+    "ListUsersOfDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--json"
+      ],
+      "snippet": "List users that have permissions for a given device group. Example usage:\n\n  MeshCtrl ListUserOfDeviceGroup \n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier.\n\nOptional arguments:\n\n  --json                 - Show result as JSON."
+    },
+    "AddUserToDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--userid",
+        "--fullrights",
+        "--group",
+        "--editgroup",
+        "--manageusers",
+        "--managedevices",
+        "--remotecontrol",
+        "--agentconsole",
+        "--serverfiles",
+        "--wakedevices",
+        "--notes",
+        "--desktopviewonly",
+        "--limiteddesktop",
+        "--noterminal",
+        "--nofiles",
+        "--noamt",
+        "--limitedevents",
+        "--chatnotify",
+        "--uninstall"
+      ],
+      "snippet": "Add a user to a device group, Example usages:\n\n  MeshCtrl AddUserToDeviceGroup --id groupid --userid userid --fullrights\n  MeshCtrl AddUserToDeviceGroup --group groupname --userid userid --editgroup --manageusers\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n  --userid [userid]      - The user identifier.\n\nOptional arguments:\n\n  --fullrights           - Allow full rights over this device group.\n  --editgroup            - Allow the user to edit group information.\n  --manageusers          - Allow the user to add/remove users.\n  --managedevices        - Allow the user to edit device information.\n  --remotecontrol        - Allow device remote control operations.\n  --agentconsole         - Allow agent console operations.\n  --serverfiles          - Allow access to group server files."
+    },
+    "RemoveUserFromDeviceGroup": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--userid",
+        "--group"
+      ],
+      "snippet": "Remove a user from a device group, Example usages:\n\n  MeshCtrl RemoveuserFromDeviceGroup --id groupid --userid userid\n\nRequired arguments:\n\n  --id [groupid]         - Device group identifier (or --group).\n  --group [groupname]    - Device group name (or --id).\n  --userid [userid]      - The user identifier."
+    },
+    "AddUserToDevice": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--userid",
+        "--fullrights",
+        "--remotecontrol",
+        "--agentconsole",
+        "--serverfiles",
+        "--wakedevices",
+        "--notes",
+        "--desktopviewonly",
+        "--limiteddesktop",
+        "--noterminal",
+        "--nofiles",
+        "--noamt",
+        "--limitedevents",
+        "--chatnotify",
+        "--uninstall"
+      ],
+      "snippet": "Add a user to a device, Example usages:\n\n  MeshCtrl AddUserToDevice --id deviceid --userid userid --fullrights\n  MeshCtrl AddUserToDevice --id deviceid --userid userid --remotecontrol\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --userid [userid]      - The user identifier.\n\nOptional arguments:\n\n  --fullrights           - Allow full rights over this device.\n  --remotecontrol        - Allow device remote control operations.\n  --agentconsole         - Allow agent console operations.\n  --serverfiles          - Allow access to group server files.\n  --wakedevices          - Allow device wake operation.\n  --notes                - Allow editing of device notes.\n  --desktopviewonly      - Restrict user to view-only remote desktop.\n  --limiteddesktop       - Limit remote desktop keys."
+    },
+    "RemoveUserFromDevice": {
+      "supported": true,
+      "flags": [
+        "--id",
+        "--userid"
+      ],
+      "snippet": "Remove a user from a device, Example usages:\n\n  MeshCtrl RemoveuserFromDeviceGroup --id deviceid --userid userid\n\nRequired arguments:\n\n  --id [deviceid]        - The device identifier.\n  --userid [userid]      - The user identifier."
+    },
+    "LoginTokens": {
+      "supported": true,
+      "flags": [
+        "--remove",
+        "--add",
+        "--expire",
+        "--json"
+      ],
+      "snippet": "List account login tokens and allow addition and removal. Example usage:\n\n  MeshCtrl LoginTokens \n\nOptional arguments:\n\n  --remove [name]        - Remove a login token.\n  --add [name]           - Add a login token.\n  --expire [minutes]     - When adding a token, minutes until expire.\n  --json                 - Show login tokens in JSON format."
+    },
+    "Broadcast": {
+      "supported": true,
+      "flags": [
+        "--msg",
+        "--user"
+      ],
+      "snippet": "Display a message to one or all logged in users, Example usages:\n\n  MeshCtrl Broadcast --msg \"This is a test\"\n\nRequired arguments:\n\n  --msg [message]        - Message to display.\n\nOptional arguments:\n\n  --user [userid]        - Send the message to the specified user."
+    }
+  }
+}

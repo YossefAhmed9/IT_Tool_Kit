@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { normalizeServerUrl } = require('../engine/fleet/meshctrl');
 
 const ALLOWED_DIAG_SCRIPTS = new Set([
   'diag_hardware.ps1',
@@ -106,6 +107,20 @@ const CONTROL_CHAR_RE = /[\x00-\x1F\x7F]/;
 const FLEET_SECRET_KEY_RE = /^(?:token|tokenorpassword|password|passwd|pwd|passphrase|apikey|api_key|accesstoken|access_token|authtoken|auth_token|bearertoken|bearer_token|clientsecret|client_secret|secret|auth|authorization|credential|credentials|bearer|xmeshauth|x-meshauth|privatekey|private_key|recoverykey|recovery_key|keycontent|key_content)$/i;
 const PROHIBITED_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_FLEET_ROLES = new Set(['viewer', 'operator', 'admin']);
+const ALLOWED_WEBUI_SECTIONS = new Set([
+  '',
+  'desktop',
+  'terminal',
+  'files',
+  'details',
+  'events',
+  'console',
+  'amt',
+  'power',
+  'plugins',
+  'server',
+]);
+const SAFE_WEBUI_NODE_ID_RE = /^[A-Za-z0-9_@$./:-]{1,256}$/;
 const VALID_WINPE_USB_MODES = new Set(['Preview', 'Apply']);
 const WINPE_CMD_META_RE = /["&|<>^%!;\`$]/;
 const TRAVERSAL_SEGMENT_RE = /(^|[\\/])\.\.([\\/]|$)/;
@@ -923,6 +938,127 @@ function validateWinPeUsbRequest(req) {
   return clean;
 }
 
+function validateCertFingerprint(fp) {
+  if (typeof fp !== 'string' || fp.includes('\0')) {
+    throw new Error('Certificate fingerprint must be a string');
+  }
+  const cleaned = fp.replace(/[:\s]+/g, '');
+  if (!/^[A-Fa-f0-9]{64}$/.test(cleaned)) {
+    throw new Error('Invalid SHA-256 certificate fingerprint (expected 64 hex characters)');
+  }
+  return cleaned.toUpperCase();
+}
+
+function validateFleetCtrlSignIn(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('Sign-in request must be a plain object');
+  }
+  const serverUrl = normalizeServerUrl(req.serverUrl);
+  if (typeof req.username !== 'string' || CONTROL_CHAR_RE.test(req.username)) {
+    throw new Error('Username must be a valid string');
+  }
+  const username = req.username.trim();
+  if (!username || username.length > 128) {
+    throw new Error('Username must be between 1 and 128 characters');
+  }
+  if (typeof req.password !== 'string' || req.password.includes('\0') || req.password.length < 1 || req.password.length > 512) {
+    throw new Error('Password must be a non-empty string up to 512 characters');
+  }
+  let token2fa = '';
+  if (req.token2fa !== undefined && req.token2fa !== null) {
+    if (typeof req.token2fa !== 'string' || CONTROL_CHAR_RE.test(req.token2fa) || req.token2fa.length > 32) {
+      throw new Error('2FA token must be a string up to 32 characters');
+    }
+    token2fa = req.token2fa.trim();
+  }
+  return {
+    serverUrl,
+    username,
+    password: req.password,
+    token2fa,
+  };
+}
+
+function validateFleetCtrlActionReq(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('Fleet action request must be a plain object');
+  }
+  const clean = {
+    actionId: validateSafeSlug(req.actionId, 80),
+  };
+  if (req.targetIds !== undefined && req.targetIds !== null) {
+    if (!Array.isArray(req.targetIds)) {
+      throw new Error('targetIds must be an array');
+    }
+    clean.targetIds = req.targetIds.map((id, idx) => {
+      const s = validateBoundedString(id, `targetIds[${idx}]`, 256);
+      if (!s.trim()) {
+        throw new Error(`targetIds[${idx}] must be non-empty`);
+      }
+      return s;
+    });
+  }
+  if (req.formValues !== undefined && req.formValues !== null) {
+    if (!isPlainObject(req.formValues)) {
+      throw new Error('formValues must be a plain object');
+    }
+    const safeForm = {};
+    for (const key of Object.keys(req.formValues)) {
+      if (PROHIBITED_PROTO_KEYS.has(key)) {
+        throw new Error(`Disallowed formValues key: ${key}`);
+      }
+      safeForm[key] = req.formValues[key];
+    }
+    clean.formValues = safeForm;
+  }
+  if (req.confirmText !== undefined && req.confirmText !== null) {
+    clean.confirmText = validateBoundedString(req.confirmText, 'confirmText', 256);
+  }
+  if (req.targetNames !== undefined && req.targetNames !== null) {
+    if (!isPlainObject(req.targetNames)) {
+      throw new Error('targetNames must be a plain object');
+    }
+    const safeNames = {};
+    for (const key of Object.keys(req.targetNames)) {
+      if (PROHIBITED_PROTO_KEYS.has(key)) {
+        throw new Error(`Disallowed targetNames key: ${key}`);
+      }
+      safeNames[key] = validateBoundedString(req.targetNames[key], `targetNames.${key}`, 256);
+    }
+    clean.targetNames = safeNames;
+  }
+  if (req.timeoutMs !== undefined && req.timeoutMs !== null) {
+    clean.timeoutMs = validatePositiveInt(req.timeoutMs, 1000, 600000);
+  }
+  return clean;
+}
+
+function validateWebUiTarget(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('Web UI target must be a plain object');
+  }
+  let nodeId = '';
+  if (req.nodeId !== undefined && req.nodeId !== null) {
+    const rawNodeId = validateBoundedString(req.nodeId, 'nodeId', 256).trim();
+    if (rawNodeId && !SAFE_WEBUI_NODE_ID_RE.test(rawNodeId)) {
+      throw new Error('Invalid MeshCentral device node ID');
+    }
+    nodeId = rawNodeId;
+  }
+  let section = '';
+  if (req.section !== undefined && req.section !== null) {
+    if (typeof req.section !== 'string' || req.section.includes('\0')) {
+      throw new Error('section must be a valid string');
+    }
+    const cleanSection = req.section.trim().toLowerCase();
+    if (!ALLOWED_WEBUI_SECTIONS.has(cleanSection)) {
+      throw new Error(`Unsupported Web UI section: ${cleanSection}`);
+    }
+    section = cleanSection;
+  }
+  return { nodeId, section };
+}
+
 module.exports = {
   createSenderValidator,
   wrapIpcHandler,
@@ -951,6 +1087,10 @@ module.exports = {
   validateSafePackageId,
   validateSafeInfName,
   validateFleetConfig,
+  validateCertFingerprint,
+  validateFleetCtrlSignIn,
+  validateFleetCtrlActionReq,
+  validateWebUiTarget,
   validateMaintenanceRecord,
   validateProvisioningRequest,
   validateWinPeUsbRequest,

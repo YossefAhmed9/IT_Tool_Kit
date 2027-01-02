@@ -85,7 +85,7 @@ jobs:
             summary.provisioningProfiles !== 6 ||
             summary.healthScoreWeightSum !== 100 ||
             summary.integrations !== 8 || summary.integrationErrors.length > 0 ||
-            !i.ok || i.checkedCount !== 121
+            !i.ok || i.checkedCount !== 128
           ) process.exit(1);
           "
 
@@ -175,6 +175,10 @@ jobs:
       - name: Run fleet M8 tests
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/fleet_m8.test.js
+
+      - name: Run fleet_meshctrl tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/fleet_meshctrl.test.js
 
       - name: Run integrations M9-M10 tests
         if: ${{ !cancelled() }}

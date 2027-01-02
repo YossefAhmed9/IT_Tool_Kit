@@ -23,6 +23,7 @@ const { ProvisioningEngine } = require('./engine/provisioning-engine');
 const { AssetEngine } = require('./engine/asset-engine');
 const { WinPeEngine } = require('./engine/winpe-engine');
 const { FleetEngine } = require('./engine/fleet-engine');
+const { FleetController } = require('./engine/fleet/fleet-controller');
 const { IntegrationsEngine } = require('./engine/integrations-engine');
 const { computeHealthScoreV2 } = require('./engine/health-score-v2');
 
@@ -422,6 +423,14 @@ class ToolkitEngine extends EventEmitter {
     this.assets = new AssetEngine(this);
     this.winpe = new WinPeEngine(this);
     this.fleet = new FleetEngine(this);
+    this.fleetCtrl = new FleetController({
+      writableRoot: this.writableRoot,
+      toolkitRoot: this.toolkitRoot,
+      engine: this,
+      onProgress: (ev) => this.emit('progress', { source: 'fleet_ctrl', ...(ev && typeof ev === 'object' ? ev : { value: ev }) }),
+      onLiveEvent: (ev) => this.emit('fleetCtrl:liveEvent', ev),
+      onStatusChanged: (st) => this.emit('fleetCtrl:statusChanged', st),
+    });
     this.integrations = new IntegrationsEngine(this);
     this.actionsTaken = [];
     this.lastIdentity = {};
@@ -1508,6 +1517,11 @@ class ToolkitEngine extends EventEmitter {
     }
     if (count > 0) {
       this.log('WARN', 'ScriptRunner', `Cancelled ${count} active script process(es)`);
+    }
+    if (this.fleetCtrl && typeof this.fleetCtrl.shutdown === 'function') {
+      try {
+        Promise.resolve(this.fleetCtrl.shutdown()).catch(() => {});
+      } catch (_) {}
     }
     return count;
   }

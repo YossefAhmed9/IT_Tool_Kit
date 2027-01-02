@@ -1,8 +1,10 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { ToolkitEngine } = require('./engine');
+const { normalizeServerUrl } = require('./engine/fleet/meshctrl');
 const { parseCliArgs, runCli } = require('./cli');
 const {
   wrapIpcHandler,
@@ -25,6 +27,10 @@ const {
   validateSafePackageId,
   validateSafeInfName,
   validateFleetConfig,
+  validateCertFingerprint,
+  validateFleetCtrlSignIn,
+  validateFleetCtrlActionReq,
+  validateWebUiTarget,
   validateMaintenanceRecord,
   validateProvisioningRequest,
   validateWinPeUsbRequest,
@@ -1074,6 +1080,128 @@ function registerIpc() {
     return [policy];
   });
 
+  // ── Fleet MeshCtrl (JARVIS) ────────────────────────────────────────────────
+  handleIpc('fleetCtrl:getStatus', () => engine.fleetCtrl.getStatus());
+  handleIpc('fleetCtrl:inspectCert', (_e, serverUrl) => engine.fleetCtrl.inspectCert(serverUrl), ([serverUrl]) => [
+    normalizeServerUrl(serverUrl),
+  ]);
+  handleIpc('fleetCtrl:pinCert', (_e, serverUrl, fingerprint) => engine.fleetCtrl.pinCert(serverUrl, fingerprint), ([serverUrl, fingerprint]) => [
+    normalizeServerUrl(serverUrl),
+    validateCertFingerprint(fingerprint),
+  ]);
+  handleIpc('fleetCtrl:signIn', (_e, clean) => engine.fleetCtrl.signIn(clean), ([req]) => [
+    validateFleetCtrlSignIn(req),
+  ]);
+  handleIpc('fleetCtrl:lock', (_e, reason) => engine.fleetCtrl.lock(reason), ([reason]) => [
+    typeof reason === 'string' ? reason.slice(0, 40) : 'manual',
+  ]);
+  handleIpc('fleetCtrl:setDryRun', (_e, enabled) => engine.fleetCtrl.setDryRun(Boolean(enabled)), ([enabled]) => [
+    Boolean(enabled),
+  ]);
+  handleIpc('fleetCtrl:getInventory', (_e, opts) => engine.fleetCtrl.getInventory(opts), ([opts]) => [
+    isPlainObject(opts) ? opts : {},
+  ]);
+  handleIpc('fleetCtrl:listActions', () => engine.fleetCtrl.listActions());
+  handleIpc('fleetCtrl:previewAction', (_e, clean) => engine.fleetCtrl.previewAction(clean), ([req]) => [
+    validateFleetCtrlActionReq(req),
+  ]);
+  handleIpc('fleetCtrl:executeAction', (_e, clean) => engine.fleetCtrl.executeAction(clean), ([req]) => [
+    validateFleetCtrlActionReq(req),
+  ]);
+  handleIpc('fleetCtrl:cancelBatch', (_e, batchId) => engine.fleetCtrl.cancelBatch(batchId), ([batchId]) => [
+    validateSafeSlug(batchId, 80),
+  ]);
+  handleIpc('fleetCtrl:retryFailed', (_e, batchId) => engine.fleetCtrl.retryFailed(batchId), ([batchId]) => [
+    validateSafeSlug(batchId, 80),
+  ]);
+  handleIpc('fleetCtrl:listBatches', () => engine.fleetCtrl.listBatches());
+  handleIpc('fleetCtrl:listAudit', (_e, limit) => engine.fleetCtrl.listAudit(limit), ([limit]) => [
+    (limit === undefined || limit === null || limit === '') ? 200 : validatePositiveInt(limit, 1, 2000),
+  ]);
+  handleIpc('fleetCtrl:startLiveEvents', (_e, filter) => engine.fleetCtrl.startLiveEvents(filter), ([filter]) => [
+    typeof filter === 'string' ? filter.slice(0, 120) : '',
+  ]);
+  handleIpc('fleetCtrl:stopLiveEvents', () => engine.fleetCtrl.stopLiveEvents());
+  handleIpc('fleetCtrl:openWebUi', (_e, clean) => {
+    const target = engine.fleetCtrl.getWebUiUrl(clean);
+    const parsedOrigin = new URL(target.origin);
+    const parsedUrl = new URL(target.url);
+    if (parsedOrigin.protocol !== 'https:' || parsedUrl.origin !== parsedOrigin.origin) {
+      throw new Error('JARVIS Web UI URL must match the pinned https:// origin');
+    }
+    const pinnedHex = validateCertFingerprint(target.pinnedFingerprint);
+    const pinnedBuf = Buffer.from(pinnedHex, 'hex');
+    const pinnedHost = parsedOrigin.hostname.toLowerCase();
+
+    const win = new BrowserWindow({
+      width: 1280,
+      height: 820,
+      title: 'JARVIS — MeshCentral Web UI',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        partition: 'jarvis-webui',
+      },
+    });
+
+    win.webContents.session.setCertificateVerifyProc((request, cb) => {
+      try {
+        const reqHost = String((request && request.hostname) || '').toLowerCase();
+        if (!reqHost || reqHost !== pinnedHost) {
+          cb(-2);
+          return;
+        }
+        const cert = request && request.certificate;
+        let certFpHex = '';
+        if (cert && cert.data) {
+          try {
+            const x509 = new crypto.X509Certificate(cert.data);
+            certFpHex = String(x509.fingerprint256 || '').replace(/[:\s]+/g, '').toUpperCase();
+          } catch (_) {
+            certFpHex = '';
+          }
+        }
+        if (!certFpHex && cert && typeof cert.fingerprint === 'string' && cert.fingerprint.startsWith('sha256/')) {
+          try {
+            certFpHex = Buffer.from(cert.fingerprint.slice(7), 'base64').toString('hex').toUpperCase();
+          } catch (_) {
+            certFpHex = '';
+          }
+        }
+        if (!/^[A-F0-9]{64}$/.test(certFpHex)) {
+          cb(-2);
+          return;
+        }
+        const certBuf = Buffer.from(certFpHex, 'hex');
+        if (certBuf.length === pinnedBuf.length && crypto.timingSafeEqual(certBuf, pinnedBuf)) {
+          cb(0);
+          return;
+        }
+      } catch (_) {
+        // Fail closed on any verification error.
+      }
+      cb(-2);
+    });
+
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (event, navUrl) => {
+      try {
+        if (new URL(navUrl).origin !== parsedOrigin.origin) {
+          event.preventDefault();
+        }
+      } catch (_) {
+        event.preventDefault();
+      }
+    });
+
+    win.loadURL(parsedUrl.toString()).catch(() => {});
+    return { ok: true, url: parsedUrl.toString() };
+  }, ([req]) => [
+    validateWebUiTarget(req),
+  ]);
+
   // ── M9: Advanced Diagnostics & Optional Integrations ───────────────────────
   handleIpc('integrations:listTools', () => engine.integrations.listTools());
   handleIpc('integrations:verifyTool', (_e, toolId, customPath) => engine.integrations.verifyTool(toolId, customPath), ([toolId, customPath = '']) => {
@@ -1114,7 +1242,10 @@ function registerIpc() {
   });
 }
 
-app.on('before-quit', () => engine?.cancelAllProcesses());
+app.on('before-quit', () => {
+  engine?.cancelAllProcesses();
+  Promise.resolve(engine?.fleetCtrl?.shutdown?.()).catch(() => {});
+});
 
 app.whenReady().then(async () => {
   engine = new ToolkitEngine({
@@ -1135,6 +1266,8 @@ app.whenReady().then(async () => {
   engine.on('progress', (data) => mainWindow?.webContents.send('scripts:progress', data));
   engine.on('settings', (settings) => mainWindow?.webContents.send('settings:changed', settings));
   engine.on('install:update', (data) => mainWindow?.webContents.send('install:update', data));
+  engine.on('fleetCtrl:liveEvent', (data) => mainWindow?.webContents.send('fleetCtrl:liveEvent', data));
+  engine.on('fleetCtrl:statusChanged', (data) => mainWindow?.webContents.send('fleetCtrl:statusChanged', data));
 
   registerIpc();
   createWindow();

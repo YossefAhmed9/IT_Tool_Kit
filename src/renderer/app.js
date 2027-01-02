@@ -4024,6 +4024,7 @@ async function init() {
     else if (src === 'hardware' || src === 'drv_manage' || src === 'drv_inventory' || src === 'prn_manage') offscreenTargets.push('hardware');
     else if (src.toLowerCase().includes('winpe')) offscreenTargets.push('recovery');
     else if (src === 'fleet') offscreenTargets.push('fleet');
+    else if (src === 'fleet_ctrl') offscreenTargets.push('fleet');
     for (const target of offscreenTargets) {
       if (state.activeScreen !== target) {
         window.ITToolkitScreens?.[target]?.onProgress?.(data);

@@ -32,6 +32,10 @@
     "lab-management",
     "ai-lab"
   ],
+  "dependencies": {
+    "minimist": "^1.2.8",
+    "ws": "^8.23.4"
+  },
   "devDependencies": {
     "electron": "^35.0.0",
     "electron-builder": "^26.0.12"
@@ -39,6 +43,11 @@
   "build": {
     "appId": "com.itdepartment.ittoolkit",
     "productName": "ITToolkit",
+    "asarUnpack": [
+      "src/main/engine/fleet/vendor/**",
+      "node_modules/ws/**",
+      "node_modules/minimist/**"
+    ],
     "files": [
       "src/**/*",
       "tools/generate_integrity.js",

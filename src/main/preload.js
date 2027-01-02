@@ -205,6 +205,35 @@ contextBridge.exposeInMainWorld('ittoolkit', {
     exportLabComparison: (groupName) => ipcRenderer.invoke('fleet:exportLabComparison', groupName),
     saveAutomationPolicy: (policy) => ipcRenderer.invoke('fleet:saveAutomationPolicy', policy),
   },
+  fleetCtrl: {
+    getStatus: () => ipcRenderer.invoke('fleetCtrl:getStatus'),
+    inspectCert: (serverUrl) => ipcRenderer.invoke('fleetCtrl:inspectCert', serverUrl),
+    pinCert: (serverUrl, fingerprint) => ipcRenderer.invoke('fleetCtrl:pinCert', serverUrl, fingerprint),
+    signIn: (req) => ipcRenderer.invoke('fleetCtrl:signIn', req),
+    lock: (reason) => ipcRenderer.invoke('fleetCtrl:lock', reason),
+    setDryRun: (enabled) => ipcRenderer.invoke('fleetCtrl:setDryRun', enabled),
+    getInventory: (opts) => ipcRenderer.invoke('fleetCtrl:getInventory', opts),
+    listActions: () => ipcRenderer.invoke('fleetCtrl:listActions'),
+    previewAction: (req) => ipcRenderer.invoke('fleetCtrl:previewAction', req),
+    executeAction: (req) => ipcRenderer.invoke('fleetCtrl:executeAction', req),
+    cancelBatch: (batchId) => ipcRenderer.invoke('fleetCtrl:cancelBatch', batchId),
+    retryFailed: (batchId) => ipcRenderer.invoke('fleetCtrl:retryFailed', batchId),
+    listBatches: () => ipcRenderer.invoke('fleetCtrl:listBatches'),
+    listAudit: (limit) => ipcRenderer.invoke('fleetCtrl:listAudit', limit),
+    startLiveEvents: (filter) => ipcRenderer.invoke('fleetCtrl:startLiveEvents', filter),
+    stopLiveEvents: () => ipcRenderer.invoke('fleetCtrl:stopLiveEvents'),
+    openWebUi: (req) => ipcRenderer.invoke('fleetCtrl:openWebUi', req),
+    onLiveEvent: (cb) => {
+      const h = (_e, data) => cb(data);
+      ipcRenderer.on('fleetCtrl:liveEvent', h);
+      return () => ipcRenderer.removeListener('fleetCtrl:liveEvent', h);
+    },
+    onStatusChanged: (cb) => {
+      const h = (_e, data) => cb(data);
+      ipcRenderer.on('fleetCtrl:statusChanged', h);
+      return () => ipcRenderer.removeListener('fleetCtrl:statusChanged', h);
+    },
+  },
   integrations: {
     listTools: () => ipcRenderer.invoke('integrations:listTools'),
     verifyTool: (toolId, customPath) => ipcRenderer.invoke('integrations:verifyTool', toolId, customPath),

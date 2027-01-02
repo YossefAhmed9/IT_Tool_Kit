@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-02T17:45:22.493Z",
+  "generatedAt": "2027-01-02T19:02:44.382Z",
   "files": {
     "catalog/actions.json": "51a5720bf9c7940033ca924fe243a65e781f9b6f6de074c04a82bd8cfc0b47c7",
     "catalog/apps.json": "a0c69688bc0c94f865ef09917bdb8053e90fb52835f35af2812f2930a5bee4dc",
@@ -67,6 +67,13 @@
     "scripts/drv_manage.ps1": "1c2b0247780ac66a6cf38ba764043a2c4b6bc800974a9edd3b267f3ee88210f9",
     "scripts/elevate_relaunch.ps1": "29c3a6211869123b7d45d9f4b3edbe2c9085b1869e137d4d6a5cf869e2eb5be3",
     "scripts/fix_run.ps1": "6b54ddc15a3765c23651af13392000dc9db832f72c69480cb8ed274e6efcac71",
+    "scripts/fleet/fleet_close_app.ps1": "27d75a05e0c14dacb6f59b0e1efe58935515b724f8c47ad93e75cc87032240e9",
+    "scripts/fleet/fleet_install_catalog_app.ps1": "e9912b02de658810610ad4d8f507d294937f206a17d52c78ec07b20e2ab51c83",
+    "scripts/fleet/fleet_lab_cleanup.ps1": "2e321a011619160d5600b80d9750e935076fd3a5ae8ffdcfafa629c8ba4e5bfd",
+    "scripts/fleet/fleet_lock_screen.ps1": "44783e3b06915dfbf97c481fa80211294fd51dabc016c5b9cd9625a347aeb0ec",
+    "scripts/fleet/fleet_quick_status.ps1": "9a9f9b0ab823fcbf64cb26d3172da8e9442f3a23675d0f155334928437dadc9d",
+    "scripts/fleet/fleet_signout_user.ps1": "4f6a8dcf014a510c8e2259212f8ad8ac6c8df803e3109bfe73a8c5596f7dfd3a",
+    "scripts/fleet/fleet_start_app.ps1": "61edc14170290b16e35cc8e5c05f89426aa9a9c00b5693dc718c5161cbea77eb",
     "scripts/install_run.ps1": "ebb0acd26fe3242e724e3bb1ba7f991e8f548070d10ba072bc06ba012ecfd4cd",
     "scripts/internals_policy_unlock.ps1": "8cec21562d80a46daab38d9f8c1cbed795bde139ef2f78e000ebcbaccb5ea4a1",
     "scripts/inv_apps.ps1": "d71274e40dca6b58d17a4fe720e357fb7e54f468900eab7c48bc11098736d065",
