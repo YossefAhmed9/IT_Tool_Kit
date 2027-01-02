@@ -40,7 +40,7 @@
     printJobs: [],
     jobsSpoolerRunning: true,
     lastPrinterReport: null,
-    busyOp: false,
+    busyCount: 0,
     progress: { active: false, percent: 0, text: '' },
   };
 
@@ -101,6 +101,27 @@
   function setBusy(delta, label) {
     const fn = getCtx().setBusy;
     if (typeof fn === 'function') fn(delta, label);
+  }
+
+  function isBusy() {
+    return localState.busyCount > 0;
+  }
+
+  function enterBusy(label) {
+    localState.busyCount += 1;
+    setBusy(1, label);
+  }
+
+  function leaveBusy() {
+    localState.busyCount = Math.max(0, localState.busyCount - 1);
+    setBusy(-1);
+  }
+
+  function clearProgressIfIdle() {
+    if (!isBusy()) {
+      localState.progress.active = false;
+      renderProgress();
+    }
   }
 
   function confirmAction(title, desc, cmd, runLabel = 'RUN', isDanger = false) {
@@ -383,7 +404,7 @@
           <button type="button" class="retro-btn danger compact"
             data-hw-drv-remove="${esc(inf)}"
             title="${esc(rem.reason)}"
-            ${rem.allowed && !localState.busyOp ? '' : 'disabled'}>[ REMOVE ]</button>
+            ${rem.allowed && !isBusy() ? '' : 'disabled'}>[ REMOVE ]</button>
         </td>
       </tr>`;
     }).join('');
@@ -406,15 +427,17 @@
     </table></div>`;
   }
 
-  async function refreshDrivers() {
+  async function refreshDrivers(opts) {
+    const internal = Boolean(opts && opts.internal);
+    if (!internal && isBusy()) return;
     const api = getApi();
     if (!api || typeof api.listDrivers !== 'function') {
       toast('Hardware listDrivers API is unavailable', 'error');
       return;
     }
     const filter = DRIVER_FILTERS.includes(localState.driverFilter) ? localState.driverFilter : 'All';
-    localState.busyOp = true;
-    setBusy(1, 'SCANNING DRIVERS');
+    enterBusy('SCANNING DRIVERS');
+    renderDrivers();
     try {
       const res = await api.listDrivers(filter);
       const d = (res && res.data && typeof res.data === 'object') ? res.data : {};
@@ -436,13 +459,14 @@
       showBanner('hw-drv-banner', 'error', `<span class="mono">Driver scan failed: ${esc(errText(err))}</span>`);
       toast(`Driver scan failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      if (!internal) clearProgressIfIdle();
       renderDrivers();
     }
   }
 
   async function openExportDriversModal() {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.exportDrivers !== 'function') {
       toast('Hardware exportDrivers API is unavailable', 'error');
@@ -474,9 +498,11 @@
       },
     });
     if (!form) return;
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, 'EXPORTING DRIVERS');
+    enterBusy('EXPORTING DRIVERS');
+    renderDrivers();
+    renderDriverPacks();
     try {
       const payload = { mode: 'Apply' };
       if (form.packName) payload.packName = form.packName;
@@ -490,8 +516,10 @@
       showBanner('hw-drv-banner', 'error', `<span class="mono">Driver export failed: ${esc(errText(err))}</span>`);
       toast(`Driver export failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
+      renderDrivers();
+      renderDriverPacks();
     }
   }
 
@@ -518,9 +546,9 @@
         <td><span class="badge ${intTone}">${esc(intState.toUpperCase())}</span></td>
         <td>
           <div class="hw-row-actions inline-actions">
-            <button type="button" class="retro-btn compact" data-hw-pack-action="compare" data-hw-pack-path="${esc(packPath)}"${localState.busyOp ? ' disabled' : ''}>[ COMPARE ]</button>
-            <button type="button" class="retro-btn compact" data-hw-pack-action="preview" data-hw-pack-path="${esc(packPath)}"${localState.busyOp ? ' disabled' : ''}>[ PREVIEW IMPORT ]</button>
-            <button type="button" class="retro-btn primary compact" data-hw-pack-action="import" data-hw-pack-path="${esc(packPath)}"${localState.busyOp ? ' disabled' : ''}>[ IMPORT PACK ]</button>
+            <button type="button" class="retro-btn compact" data-hw-pack-action="compare" data-hw-pack-path="${esc(packPath)}"${isBusy() ? ' disabled' : ''}>[ COMPARE ]</button>
+            <button type="button" class="retro-btn compact" data-hw-pack-action="preview" data-hw-pack-path="${esc(packPath)}"${isBusy() ? ' disabled' : ''}>[ PREVIEW IMPORT ]</button>
+            <button type="button" class="retro-btn primary compact" data-hw-pack-action="import" data-hw-pack-path="${esc(packPath)}"${isBusy() ? ' disabled' : ''}>[ IMPORT PACK ]</button>
           </div>
         </td>
       </tr>`;
@@ -606,6 +634,7 @@
   }
 
   async function handlePackAction(action, packPath) {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || !packPath) return;
     const out = q('hw-pack-output');
@@ -615,8 +644,8 @@
         toast('compareDriverPack API unavailable', 'error');
         return;
       }
-      localState.busyOp = true;
-      setBusy(1, 'COMPARING DRIVER PACK');
+      enterBusy('COMPARING DRIVER PACK');
+      renderDriverPacks();
       try {
         const cmp = await api.compareDriverPack(packPath);
         localState.lastComparison = cmp;
@@ -629,8 +658,8 @@
         }
         toast(`Compare failed: ${errText(err)}`, 'error');
       } finally {
-        localState.busyOp = false;
-        setBusy(-1);
+        leaveBusy();
+        clearProgressIfIdle();
         renderDriverPacks();
       }
       return;
@@ -651,10 +680,11 @@
         true
       );
       if (!ok) return;
+      if (isBusy()) return;
     }
 
-    localState.busyOp = true;
-    setBusy(1, mode === 'Preview' ? 'PREVIEWING IMPORT' : 'IMPORTING DRIVERS');
+    enterBusy(mode === 'Preview' ? 'PREVIEWING IMPORT' : 'IMPORTING DRIVERS');
+    renderDriverPacks();
     try {
       const res = await api.importDriverPack(packPath, mode);
       const st = String((res && res.status) || 'error').toLowerCase();
@@ -671,7 +701,7 @@
       }
       toast((res && res.summary) || `Import ${mode}: ${st}`, st === 'ok' ? 'success' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error'));
       if (mode === 'Apply') {
-        await refreshDrivers();
+        await refreshDrivers({ internal: true });
       }
     } catch (err) {
       if (out) {
@@ -680,13 +710,14 @@
       }
       toast(`Import failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderDriverPacks();
     }
   }
 
   async function removeDriverFlow(rawInf) {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.removeDriver !== 'function') {
       toast('removeDriver API unavailable', 'error');
@@ -698,20 +729,19 @@
       return;
     }
 
-    localState.busyOp = true;
-    setBusy(1, `PREVIEWING ${cleanInf}`);
+    enterBusy(`PREVIEWING ${cleanInf}`);
+    renderDrivers();
     let preview;
     try {
       preview = await api.removeDriver(cleanInf, 'Preview', false);
     } catch (err) {
       toast(`Remove preview failed: ${errText(err)}`, 'error');
-      localState.busyOp = false;
-      setBusy(-1);
-      renderDrivers();
       return;
+    } finally {
+      leaveBusy();
+      clearProgressIfIdle();
+      renderDrivers();
     }
-    localState.busyOp = false;
-    setBusy(-1);
 
     const pData = (preview && preview.data && typeof preview.data === 'object') ? preview.data : {};
     const matchedDevices = Array.isArray(pData.matchedDevices) ? pData.matchedDevices : [];
@@ -771,22 +801,23 @@
       renderDrivers();
       return;
     }
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, `REMOVING ${cleanInf}`);
+    enterBusy(`REMOVING ${cleanInf}`);
+    renderDrivers();
     try {
       const res = await api.removeDriver(cleanInf, 'Apply', true);
       const st = String((res && res.status) || 'error').toLowerCase();
       const tone = st === 'ok' ? 'info' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error');
       showBanner('hw-drv-banner', tone, `<span class="mono">${esc((res && res.summary) || `Remove ${cleanInf}: ${st}`)}</span>`);
       toast((res && res.summary) || `Remove ${cleanInf}: ${st}`, st === 'ok' ? 'success' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error'));
-      await refreshDrivers();
+      await refreshDrivers({ internal: true });
     } catch (err) {
       showBanner('hw-drv-banner', 'error', `<span class="mono">Remove failed: ${esc(errText(err))}</span>`);
       toast(`Remove failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderDrivers();
     }
   }
@@ -833,11 +864,11 @@
         <td><span class="badge ${tone}">${esc(st.toUpperCase())}</span></td>
         <td>
           <div class="hw-row-actions inline-actions">
-            <button type="button" class="retro-btn compact" data-hw-prn-action="test" data-hw-prn-name="${esc(name)}"${localState.busyOp ? ' disabled' : ''}>[ TEST ]</button>
-            <button type="button" class="retro-btn compact" data-hw-prn-action="jobs" data-hw-prn-name="${esc(name)}"${localState.busyOp ? ' disabled' : ''}>[ JOBS ]</button>
-            <button type="button" class="retro-btn compact" data-hw-prn-action="default" data-hw-prn-name="${esc(name)}"${isDef || localState.busyOp ? ' disabled' : ''} title="${isDef ? 'Already default printer' : 'Set as default printer'}">[ SET DEFAULT ]</button>
-            <button type="button" class="retro-btn compact" data-hw-prn-action="testpage" data-hw-prn-name="${esc(name)}"${localState.busyOp ? ' disabled' : ''}>[ TEST PAGE ]</button>
-            <button type="button" class="retro-btn danger compact" data-hw-prn-action="remove" data-hw-prn-name="${esc(name)}"${localState.busyOp ? ' disabled' : ''}>[ REMOVE ]</button>
+            <button type="button" class="retro-btn compact" data-hw-prn-action="test" data-hw-prn-name="${esc(name)}"${isBusy() ? ' disabled' : ''}>[ TEST ]</button>
+            <button type="button" class="retro-btn compact" data-hw-prn-action="jobs" data-hw-prn-name="${esc(name)}"${isBusy() ? ' disabled' : ''}>[ JOBS ]</button>
+            <button type="button" class="retro-btn compact" data-hw-prn-action="default" data-hw-prn-name="${esc(name)}"${isDef || isBusy() ? ' disabled' : ''} title="${isDef ? 'Already default printer' : 'Set as default printer'}">[ SET DEFAULT ]</button>
+            <button type="button" class="retro-btn compact" data-hw-prn-action="testpage" data-hw-prn-name="${esc(name)}"${isBusy() ? ' disabled' : ''}>[ TEST PAGE ]</button>
+            <button type="button" class="retro-btn danger compact" data-hw-prn-action="remove" data-hw-prn-name="${esc(name)}"${isBusy() ? ' disabled' : ''}>[ REMOVE ]</button>
           </div>
         </td>
       </tr>`;
@@ -860,14 +891,16 @@
     </table></div>`;
   }
 
-  async function refreshPrinters() {
+  async function refreshPrinters(opts) {
+    const internal = Boolean(opts && opts.internal);
+    if (!internal && isBusy()) return;
     const api = getApi();
     if (!api || typeof api.listPrinters !== 'function') {
       toast('Hardware listPrinters API is unavailable', 'error');
       return;
     }
-    localState.busyOp = true;
-    setBusy(1, 'LOADING PRINTERS');
+    enterBusy('LOADING PRINTERS');
+    renderPrinters();
     try {
       const res = await api.listPrinters();
       const d = (res && res.data && typeof res.data === 'object') ? res.data : {};
@@ -884,8 +917,8 @@
       showBanner('hw-prn-banner', 'error', `<span class="mono">Failed to list printers: ${esc(errText(err))}</span>`);
       toast(`Failed to list printers: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      if (!internal) clearProgressIfIdle();
       renderPrinters();
     }
   }
@@ -895,6 +928,7 @@
   }
 
   async function testPrinterAction(printerName) {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.testPrinter !== 'function') {
       toast('testPrinter API unavailable', 'error');
@@ -905,8 +939,8 @@
     const card = q('hw-prn-test-card');
     const out = q('hw-prn-test-out');
 
-    localState.busyOp = true;
-    setBusy(1, `TESTING ${printerName}`);
+    enterBusy(`TESTING ${printerName}`);
+    renderPrinters();
     try {
       const res = await api.testPrinter(host, 9100, printerName);
       localState.lastPrinterTest = res;
@@ -953,8 +987,8 @@
     } catch (err) {
       toast(`Printer test failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderPrinters();
     }
   }
@@ -975,7 +1009,7 @@
     if (title) title.textContent = `PRINT JOBS — ${printerName}`;
 
     const jobs = localState.printJobs;
-    if (clearAllBtn) clearAllBtn.disabled = localState.busyOp || !localState.jobsSpoolerRunning || jobs.length === 0;
+    if (clearAllBtn) clearAllBtn.disabled = isBusy() || !localState.jobsSpoolerRunning || jobs.length === 0;
 
     if (!localState.jobsSpoolerRunning) {
       out.innerHTML = '<div class="callout warning"><span class="mono">Print Spooler is not running; cannot inspect print jobs.</span></div>';
@@ -997,7 +1031,7 @@
       <td>
         <button type="button" class="retro-btn danger compact"
           data-hw-job-clear="${esc(j.id)}"
-          ${localState.busyOp ? ' disabled' : ''}>[ CLEAR JOB ]</button>
+          ${isBusy() ? ' disabled' : ''}>[ CLEAR JOB ]</button>
       </td>
     </tr>`).join('');
 
@@ -1018,15 +1052,18 @@
     </table></div>`;
   }
 
-  async function openJobsInspector(printerName) {
+  async function openJobsInspector(printerName, opts) {
+    const internal = Boolean(opts && opts.internal);
+    if (!internal && isBusy()) return;
     const api = getApi();
     if (!api || typeof api.listPrintJobs !== 'function') {
       toast('listPrintJobs API unavailable', 'error');
       return;
     }
     localState.selectedJobsPrinter = printerName;
-    localState.busyOp = true;
-    setBusy(1, `LOADING JOBS: ${printerName}`);
+    enterBusy(`LOADING JOBS: ${printerName}`);
+    renderPrinters();
+    renderJobsPanel();
     try {
       const res = await api.listPrintJobs(printerName);
       const d = (res && res.data && typeof res.data === 'object') ? res.data : {};
@@ -1039,14 +1076,15 @@
       toast(`Failed to list jobs: ${errText(err)}`, 'error');
       renderJobsPanel();
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      if (!internal) clearProgressIfIdle();
       renderPrinters();
       renderJobsPanel();
     }
   }
 
   async function clearSingleJob(jobIdRaw) {
+    if (isBusy()) return;
     const api = getApi();
     const printerName = localState.selectedJobsPrinter;
     const jobId = Number(jobIdRaw);
@@ -1061,9 +1099,11 @@
       true
     );
     if (!ok) return;
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, `CLEARING JOB #${jobId}`);
+    enterBusy(`CLEARING JOB #${jobId}`);
+    renderPrinters();
+    renderJobsPanel();
     try {
       const res = await api.managePrinter({
         operation: 'ClearJob',
@@ -1073,18 +1113,20 @@
       });
       const st = String((res && res.status) || 'error').toLowerCase();
       toast((res && res.summary) || `ClearJob #${jobId}: ${st}`, st === 'ok' ? 'success' : 'warning');
-      await openJobsInspector(printerName);
-      await refreshPrinters();
+      await openJobsInspector(printerName, { internal: true });
+      await refreshPrinters({ internal: true });
     } catch (err) {
       toast(`Failed to clear job #${jobId}: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
+      renderPrinters();
       renderJobsPanel();
     }
   }
 
   async function clearEntireQueue() {
+    if (isBusy()) return;
     const api = getApi();
     const printerName = localState.selectedJobsPrinter;
     if (!api || typeof api.managePrinter !== 'function' || !printerName) return;
@@ -1116,9 +1158,11 @@
       },
     });
     if (!confirmRes || !confirmRes.confirmed) return;
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, 'CLEARING PRINT QUEUE');
+    enterBusy('CLEARING PRINT QUEUE');
+    renderPrinters();
+    renderJobsPanel();
     try {
       const res = await api.managePrinter({
         operation: 'ClearQueue',
@@ -1128,18 +1172,20 @@
       });
       const st = String((res && res.status) || 'error').toLowerCase();
       toast((res && res.summary) || `ClearQueue: ${st}`, st === 'ok' ? 'success' : 'warning');
-      await openJobsInspector(printerName);
-      await refreshPrinters();
+      await openJobsInspector(printerName, { internal: true });
+      await refreshPrinters({ internal: true });
     } catch (err) {
       toast(`ClearQueue failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
+      renderPrinters();
       renderJobsPanel();
     }
   }
 
   async function openAddPrinterModal() {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.managePrinter !== 'function') {
       toast('managePrinter API unavailable', 'error');
@@ -1203,9 +1249,10 @@
       },
     });
     if (!form) return;
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, 'ADDING PRINTER');
+    enterBusy('ADDING PRINTER');
+    renderPrinters();
     try {
       const res = await api.managePrinter({
         operation: 'AddNetworkPrinter',
@@ -1219,18 +1266,19 @@
       const tone = st === 'ok' ? 'info' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error');
       showBanner('hw-prn-banner', tone, `<span class="mono">${esc((res && res.summary) || `AddNetworkPrinter: ${st}`)}</span>`);
       toast((res && res.summary) || `AddNetworkPrinter: ${st}`, st === 'ok' ? 'success' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error'));
-      if (st === 'ok') await refreshPrinters();
+      if (st === 'ok') await refreshPrinters({ internal: true });
     } catch (err) {
       showBanner('hw-prn-banner', 'error', `<span class="mono">Add printer failed: ${esc(errText(err))}</span>`);
       toast(`Add printer failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderPrinters();
     }
   }
 
   async function restartSpoolerFlow() {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.managePrinter !== 'function') {
       toast('managePrinter API unavailable', 'error');
@@ -1245,9 +1293,10 @@
       true
     );
     if (!ok) return;
+    if (isBusy()) return;
 
-    localState.busyOp = true;
-    setBusy(1, 'RESTARTING SPOOLER');
+    enterBusy('RESTARTING SPOOLER');
+    renderPrinters();
     try {
       const res = await api.managePrinter({
         operation: 'RestartSpooler',
@@ -1258,25 +1307,26 @@
       const tone = st === 'ok' ? 'info' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error');
       showBanner('hw-prn-banner', tone, `<span class="mono">${esc((res && res.summary) || `RestartSpooler: ${st}`)}</span>`);
       toast((res && res.summary) || `RestartSpooler: ${st}`, st === 'ok' ? 'success' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error'));
-      await refreshPrinters();
+      await refreshPrinters({ internal: true });
     } catch (err) {
       showBanner('hw-prn-banner', 'error', `<span class="mono">Spooler restart failed: ${esc(errText(err))}</span>`);
       toast(`Spooler restart failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderPrinters();
     }
   }
 
   async function exportPrinterReportFlow() {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.exportPrinterReport !== 'function') {
       toast('exportPrinterReport API unavailable', 'error');
       return;
     }
-    localState.busyOp = true;
-    setBusy(1, 'EXPORTING PRINTER REPORT');
+    enterBusy('EXPORTING PRINTER REPORT');
+    renderPrinters();
     try {
       const res = await api.exportPrinterReport();
       localState.lastPrinterReport = res;
@@ -1290,13 +1340,14 @@
       showBanner('hw-prn-banner', 'error', `<span class="mono">Report export failed: ${esc(errText(err))}</span>`);
       toast(`Report export failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderPrinters();
     }
   }
 
   async function runSimplePrinterAction(action, printerName) {
+    if (isBusy()) return;
     const api = getApi();
     if (!api || typeof api.managePrinter !== 'function' || !printerName) return;
 
@@ -1309,6 +1360,7 @@
         false
       );
       if (!ok) return;
+      if (isBusy()) return;
     } else if (action === 'remove') {
       const ok = await confirmAction(
         `Remove Printer — ${printerName}`,
@@ -1318,6 +1370,7 @@
         true
       );
       if (!ok) return;
+      if (isBusy()) return;
     }
 
     const opMap = {
@@ -1328,8 +1381,8 @@
     const operation = opMap[action];
     if (!operation) return;
 
-    localState.busyOp = true;
-    setBusy(1, `${operation.toUpperCase()} ${printerName}`);
+    enterBusy(`${operation.toUpperCase()} ${printerName}`);
+    renderPrinters();
     try {
       const res = await api.managePrinter({
         operation,
@@ -1340,15 +1393,21 @@
       const tone = st === 'ok' ? 'info' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error');
       showBanner('hw-prn-banner', tone, `<span class="mono">${esc((res && res.summary) || `${operation}: ${st}`)}</span>`);
       toast((res && res.summary) || `${operation}: ${st}`, st === 'ok' ? 'success' : (st === 'warn' || st === 'needs_admin' ? 'warning' : 'error'));
+      if (action === 'remove' && st === 'ok' && localState.selectedJobsPrinter === printerName) {
+        localState.selectedJobsPrinter = null;
+        localState.printJobs = [];
+        renderJobsPanel();
+      }
       if (action === 'default' || action === 'remove') {
-        await refreshPrinters();
+        await refreshPrinters({ internal: true });
       }
     } catch (err) {
       toast(`${operation} failed: ${errText(err)}`, 'error');
     } finally {
-      localState.busyOp = false;
-      setBusy(-1);
+      leaveBusy();
+      clearProgressIfIdle();
       renderPrinters();
+      renderJobsPanel();
     }
   }
 
@@ -1421,6 +1480,8 @@
       if (e.target && e.target.id === 'hw-drv-filter') {
         const val = String(e.target.value || 'All');
         localState.driverFilter = DRIVER_FILTERS.includes(val) ? val : 'All';
+        if (!isBusy()) refreshDrivers();
+        else renderDrivers();
       }
     });
 

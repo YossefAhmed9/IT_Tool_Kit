@@ -705,7 +705,10 @@
         <div class="retro-card fleet-section">
           <div class="retro-card-header">
             <h3>JOB DETAILS &mdash; ${esc(selectedJob.jobId)}</h3>
-            <span class="badge ${statusBadgeClass(selectedJob.status)}">${esc(String(selectedJob.status || '').toUpperCase())}</span>
+            <div class="inline-actions">
+              <span class="badge ${statusBadgeClass(selectedJob.status)}">${esc(String(selectedJob.status || '').toUpperCase())}</span>
+              <button type="button" class="retro-btn compact" data-fleet-action="close-job-details">[ CLOSE ]</button>
+            </div>
           </div>
           <div class="retro-card-body">
             ${Array.isArray(selectedJob.approvals) && selectedJob.approvals.length ? `
@@ -942,9 +945,11 @@
   }
 
   async function handleSyncDevices() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     setBusy(1, 'SYNCING FLEET DEVICES');
+    render();
     try {
       const res = await fleet.syncDevices();
       const c = (res && res.counts) || {};
@@ -959,6 +964,7 @@
   }
 
   async function handleRunDiag() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const actionId = local.diagForm.actionId;
@@ -973,6 +979,7 @@
       return;
     }
     setBusy(1, `RUNNING ${actionId.toUpperCase()}`);
+    render();
     try {
       const job = await fleet.runRemoteDiagnostic({ actionId, targetNodeIds, groupName });
       local.lastDiagJob = job;
@@ -1008,6 +1015,7 @@
   }
 
   async function handleCreateDeployment() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const actionId = local.deployForm.actionId.trim();
@@ -1042,6 +1050,7 @@
     }
 
     setBusy(1, 'CREATING DEPLOYMENT JOB');
+    render();
     try {
       const job = await fleet.createDeployment({
         actionId,
@@ -1064,6 +1073,7 @@
   }
 
   async function handleApproveJob(jobId, phaseLabel) {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const job = local.jobs.find((j) => j && j.jobId === jobId);
@@ -1125,8 +1135,10 @@
       },
     });
     if (!approval) return;
+    if (local.busyCount > 0) return;
 
     setBusy(1, 'EXECUTING APPROVED DEPLOYMENT');
+    render();
     try {
       const updated = await fleet.approveAndRunDeployment(jobId, approval);
       local.selectedJobId = updated.jobId;
@@ -1141,11 +1153,14 @@
   }
 
   async function handleCancelJob(jobId) {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const ok = await confirmAction('Cancel Fleet Job', `Cancel job ${jobId}? Pending or running rollout will be halted.`, jobId, 'CANCEL JOB', true);
     if (!ok) return;
+    if (local.busyCount > 0) return;
     setBusy(1, 'CANCELLING JOB');
+    render();
     try {
       await fleet.cancelJob(jobId);
       toast(`Cancelled job ${jobId}`, 'warning');
@@ -1159,6 +1174,7 @@
   }
 
   async function handleSaveSettings() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const allowedGroups = local.settingsForm.allowedGroupsText
@@ -1175,6 +1191,7 @@
       staleAfterHours: Math.max(1, Math.min(8760, Number.parseInt(local.settingsForm.staleAfterHours, 10) || 72)),
     };
     setBusy(1, 'SAVING FLEET SETTINGS');
+    render();
     try {
       const saved = await fleet.saveConfig(partial);
       local.config = saved;
@@ -1207,6 +1224,7 @@
   }
 
   async function handleSaveCredentials() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet || !local.root) return;
     const userEl = local.root.querySelector('#fleet-cred-user');
@@ -1221,6 +1239,7 @@
       return;
     }
     setBusy(1, 'SAVING TO DPAPI');
+    render();
     try {
       await fleet.saveCredentials({ username, tokenOrPassword });
       tokenOrPassword = '';
@@ -1238,11 +1257,14 @@
   }
 
   async function handleClearCredentials() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const ok = await confirmAction('Clear DPAPI Credentials', 'Remove stored MeshCentral credentials from Windows DPAPI CurrentUser store?', 'cred_store.ps1 -Operation Delete', 'CLEAR', true);
     if (!ok) return;
+    if (local.busyCount > 0) return;
     setBusy(1, 'CLEARING DPAPI CREDENTIALS');
+    render();
     try {
       await fleet.clearCredentials();
       toast('DPAPI credentials cleared', 'warning');
@@ -1256,6 +1278,7 @@
   }
 
   async function handleSavePolicy() {
+    if (local.busyCount > 0) return;
     const fleet = getFleetApi();
     if (!fleet) return;
     const risk = String(local.policyForm.risk || 'safe').toLowerCase();
@@ -1275,6 +1298,7 @@
       enabled: Boolean(local.policyForm.enabled),
     };
     setBusy(1, 'SAVING AUTOMATION POLICY');
+    render();
     try {
       await fleet.saveAutomationPolicy(policy);
       toast(`Saved policy "${policy.id}" (requiresHumanApproval=${enforcedApproval})`, 'success');
@@ -1439,6 +1463,7 @@
         else if (act === 'save-creds') handleSaveCredentials();
         else if (act === 'clear-creds') handleClearCredentials();
         else if (act === 'save-policy') handleSavePolicy();
+        else if (act === 'close-job-details') { local.selectedJobId = null; render(); }
       }
     });
   }

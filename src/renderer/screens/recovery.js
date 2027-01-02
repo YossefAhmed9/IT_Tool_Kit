@@ -13,7 +13,7 @@
     root: null,
     mounted: false,
     activeTab: 'builder',
-    busy: false,
+    busyCount: 0,
     progress: { percent: 0, text: '' },
     env: null,
     selectedDiskNumber: null,
@@ -62,8 +62,12 @@
     }
   }
 
+  function isBusy() {
+    return local.busyCount > 0;
+  }
+
   function setBusy(delta, label) {
-    local.busy = delta > 0 ? true : false;
+    local.busyCount = Math.max(0, local.busyCount + delta);
     if (local.ctx && typeof local.ctx.setBusy === 'function') {
       local.ctx.setBusy(delta, label);
     }
@@ -165,7 +169,7 @@
   }
 
   function renderProgressCard() {
-    if (!local.busy) return '';
+    if (!isBusy()) return '';
     const pct = Math.max(0, Math.min(100, Math.round(Number(local.progress.percent) || 0)));
     return `
       <div class="retro-card winpe-progress" id="winpe-progress-card">
@@ -258,7 +262,7 @@
   function renderUsbTable() {
     const disks = (local.env && Array.isArray(local.env.usbDisks)) ? local.env.usbDisks : [];
     const selected = getSelectedDisk();
-    const blocked = isIntegrityBlocked() || local.busy;
+    const blocked = isIntegrityBlocked() || isBusy();
 
     const rowsHtml = !local.env
       ? '<tr><td colspan="7"><div class="empty-inline mono">Click [ DETECT ADK &amp; USB DRIVES ] to enumerate removable USB disks.</div></td></tr>'
@@ -466,10 +470,10 @@
   }
 
   function renderBuilderTab() {
-    const blocked = isIntegrityBlocked() || local.busy;
+    const blocked = isIntegrityBlocked() || isBusy();
     return `
       <div class="inline-actions winpe-actions" style="margin-bottom:12px;">
-        <button class="retro-btn primary" data-winpe-action="detect" ${local.busy ? 'disabled' : ''}>[ DETECT ADK &amp; USB DRIVES ]</button>
+        <button class="retro-btn primary" data-winpe-action="detect" ${isBusy() ? 'disabled' : ''}>[ DETECT ADK &amp; USB DRIVES ]</button>
       </div>
       ${renderProgressCard()}
       ${renderAdkCards()}
@@ -495,10 +499,10 @@
             </div>
           </div>
           <div class="inline-actions winpe-actions" style="margin-top:12px;">
-            <button class="retro-btn" data-winpe-action="stage-preview" ${local.busy ? 'disabled' : ''}>[ PREVIEW STAGE ]</button>
+            <button class="retro-btn" data-winpe-action="stage-preview" ${isBusy() ? 'disabled' : ''}>[ PREVIEW STAGE ]</button>
             <button class="retro-btn primary" data-winpe-action="stage-apply" ${blocked ? 'disabled' : ''}>[ STAGE WORKSPACE ]</button>
-            <button class="retro-btn" data-winpe-action="verify-manifest" ${local.busy ? 'disabled' : ''}>[ VERIFY MEDIA MANIFEST ]</button>
-            <button class="retro-btn" data-winpe-action="iso-preview" ${local.busy ? 'disabled' : ''}>[ PREVIEW ISO BUILD ]</button>
+            <button class="retro-btn" data-winpe-action="verify-manifest" ${isBusy() ? 'disabled' : ''}>[ VERIFY MEDIA MANIFEST ]</button>
+            <button class="retro-btn" data-winpe-action="iso-preview" ${isBusy() ? 'disabled' : ''}>[ PREVIEW ISO BUILD ]</button>
             <button class="retro-btn danger" data-winpe-action="iso-build" ${blocked ? 'disabled' : ''}>[ BUILD ISO ]</button>
           </div>
           <div class="mono muted" style="margin-top:8px;">Note: copype.cmd requires a non-existent workspace folder for initial WinPE media creation. Stage toolkit files and verify the SHA-256 manifest before booting recovery media.</div>
@@ -509,7 +513,7 @@
   }
 
   function renderOfflineToolsTab() {
-    const blocked = isIntegrityBlocked() || local.busy;
+    const blocked = isIntegrityBlocked() || isBusy();
     const copyPreviewMatches = Boolean(
       local.lastCopyPreview &&
       local.lastCopyPreview.status === 'ok' &&
@@ -548,14 +552,14 @@
           </div>
 
           <div class="inline-actions winpe-actions" style="margin-top:12px;">
-            <button class="retro-btn primary" data-winpe-offline="InspectDisksAndImages" data-winpe-mode="Preview" ${local.busy ? 'disabled' : ''}>[ INSPECT DISKS &amp; IMAGES ]</button>
-            <button class="retro-btn" data-winpe-offline="CrashDumpCheck" data-winpe-mode="Preview" ${local.busy ? 'disabled' : ''}>[ CRASH DUMP CHECK ]</button>
-            <button class="retro-btn" data-winpe-offline="BootRepairDiag" data-winpe-mode="Preview" ${local.busy ? 'disabled' : ''}>[ BOOT REPAIR DIAG ]</button>
+            <button class="retro-btn primary" data-winpe-offline="InspectDisksAndImages" data-winpe-mode="Preview" ${isBusy() ? 'disabled' : ''}>[ INSPECT DISKS &amp; IMAGES ]</button>
+            <button class="retro-btn" data-winpe-offline="CrashDumpCheck" data-winpe-mode="Preview" ${isBusy() ? 'disabled' : ''}>[ CRASH DUMP CHECK ]</button>
+            <button class="retro-btn" data-winpe-offline="BootRepairDiag" data-winpe-mode="Preview" ${isBusy() ? 'disabled' : ''}>[ BOOT REPAIR DIAG ]</button>
           </div>
           <div class="inline-actions winpe-actions" style="margin-top:8px;">
-            <button class="retro-btn" data-winpe-offline="OfflineDriverExport" data-winpe-mode="Preview" ${local.busy ? 'disabled' : ''}>[ PREVIEW DRIVER EXPORT ]</button>
+            <button class="retro-btn" data-winpe-offline="OfflineDriverExport" data-winpe-mode="Preview" ${isBusy() ? 'disabled' : ''}>[ PREVIEW DRIVER EXPORT ]</button>
             <button class="retro-btn primary" data-winpe-offline="OfflineDriverExport" data-winpe-mode="Apply" ${blocked ? 'disabled' : ''}>[ APPLY DRIVER EXPORT ]</button>
-            <button class="retro-btn" data-winpe-offline="SafeDataCopy" data-winpe-mode="Preview" ${local.busy ? 'disabled' : ''}>[ PREVIEW COPY ]</button>
+            <button class="retro-btn" data-winpe-offline="SafeDataCopy" data-winpe-mode="Preview" ${isBusy() ? 'disabled' : ''}>[ PREVIEW COPY ]</button>
             <button class="retro-btn danger" data-winpe-offline="SafeDataCopy" data-winpe-mode="Apply" ${(blocked || !copyPreviewMatches) ? 'disabled' : ''} title="${copyPreviewMatches ? 'Run confirmed safe file copy' : 'Run [ PREVIEW COPY ] for current paths first'}">[ APPLY COPY ]</button>
           </div>
           ${!copyPreviewMatches ? '<div class="mono muted" style="margin-top:8px;">Run [ PREVIEW COPY ] for the current Source and Dest paths to unlock [ APPLY COPY ].</div>' : '<div class="mono" style="margin-top:8px;color:var(--success);">Copy preview verified for current paths. You may now run confirmed [ APPLY COPY ].</div>'}
@@ -574,6 +578,7 @@
   }
 
   async function handleDetect() {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.detectEnvironment !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -606,6 +611,7 @@
   }
 
   async function handleStage(mode) {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.stageWorkspace !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -633,6 +639,7 @@
       if (!ok) return;
     }
 
+    if (local.busyCount > 0) return;
     local.progress = { percent: 10, text: `${mode} staging workspace...` };
     setBusy(1, mode === 'Apply' ? 'STAGING WINPE WORKSPACE' : 'PREVIEWING STAGE');
     render();
@@ -650,6 +657,7 @@
   }
 
   async function handleVerifyManifest() {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.verifyMedia !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -661,7 +669,9 @@
       toast('Enter the Workspace Directory containing winpe_manifest.json', 'warning');
       return;
     }
+    local.progress = { percent: 25, text: 'Verifying media manifest SHA-256...' };
     setBusy(1, 'VERIFYING MANIFEST SHA-256');
+    render();
     try {
       const res = await winpe.verifyMedia(workspaceDir);
       local.manifestResult = res;
@@ -682,6 +692,7 @@
   }
 
   async function handleBuildIso(mode) {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.buildIso !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -713,6 +724,7 @@
       if (!ok) return;
     }
 
+    if (local.busyCount > 0) return;
     local.progress = { percent: 15, text: mode === 'Apply' ? 'Building WinPE ISO...' : 'Previewing ISO build...' };
     setBusy(1, mode === 'Apply' ? 'BUILDING WINPE ISO' : 'PREVIEWING ISO');
     render();
@@ -730,6 +742,7 @@
   }
 
   async function handleCreateUsb(diskNumber) {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.createUsb !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -808,6 +821,7 @@
     if (!confirmation || confirmation.confirmDeviceName !== expectedName) {
       return;
     }
+    if (local.busyCount > 0) return;
 
     local.progress = { percent: 20, text: `Creating bootable USB on Disk ${targetDisk.diskNumber}...` };
     setBusy(1, 'CREATING BOOTABLE USB');
@@ -832,6 +846,7 @@
   }
 
   async function handleOfflineOp(operation, mode) {
+    if (local.busyCount > 0) return;
     const winpe = getWinpeApi();
     if (!winpe || typeof winpe.runOfflineTool !== 'function') {
       toast('WinPE API is not available', 'error');
@@ -888,6 +903,7 @@
       if (!ok) return;
     }
 
+    if (local.busyCount > 0) return;
     local.progress = { percent: 15, text: `Running ${operation} (${mode})...` };
     setBusy(1, `${operation.toUpperCase()}`);
     render();
@@ -935,7 +951,7 @@
         const applyBtn = local.root.querySelector('[data-winpe-offline="SafeDataCopy"][data-winpe-mode="Apply"]');
         if (applyBtn) {
           const ok = Boolean(local.lastCopyPreview && local.lastCopyPreview.status === 'ok' && local.lastCopyPreviewKey === copyKeyForCurrentForm());
-          applyBtn.disabled = !ok || isIntegrityBlocked() || local.busy;
+          applyBtn.disabled = !ok || isIntegrityBlocked() || isBusy();
         }
       }
     });

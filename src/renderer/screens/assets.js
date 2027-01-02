@@ -1020,7 +1020,13 @@
 
   function handleClick(ev) {
     const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-    if (!target || !local.root.contains(target)) return;
+    if (!target || !local.root.contains(target)) {
+      const row = ev.target && ev.target.closest ? ev.target.closest('tr[data-asset-row]') : null;
+      if (row && local.root.contains(row) && row.dataset && row.dataset.assetRow) {
+        selectAssetById(row.dataset.assetRow, true);
+      }
+      return;
+    }
 
     if (target.dataset.assetTab) {
       local.activeTab = target.dataset.assetTab;

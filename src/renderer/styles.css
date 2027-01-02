@@ -1008,6 +1008,9 @@ input:focus, select:focus { border-color: var(--primary); }
   justify-content: center;
   padding: 16px;
 }
+#confirm-modal {
+  z-index: 8100;
+}
 .modal-box {
   width: 520px;
   max-width: 96vw;
@@ -1531,6 +1534,19 @@ body.terminal-open #toast-container {
 }
 .ts-history {
   min-width: 0;
+}
+.ts-session-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-top: 0;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  border-radius: 0;
 }
 
 /* Responsive breakpoint for 1100px minimum width */

@@ -534,17 +534,18 @@
   }
 
   async function scanUpdates() {
+    if (localState.busyOp) return;
     const api = getApi();
     if (!api || typeof api.scanUpdates !== 'function') {
       toast('Packages IPC bridge is unavailable', 'error');
       return;
     }
-    if (localState.busyOp) return;
     localState.busyOp = true;
     const scanBtn = q('pkg-btn-scan');
     if (scanBtn) scanBtn.disabled = true;
     setStatusBadge('SCANNING...', 'primary');
     setBusy(1, 'SCANNING UPDATES');
+    renderUpdatesTable();
 
     try {
       await refreshPolicy();
@@ -583,6 +584,8 @@
       toast(`Update scan failed: ${errText(err)}`, 'error');
     } finally {
       localState.busyOp = false;
+      localState.progress.active = false;
+      renderProgressBanner();
       if (scanBtn) scanBtn.disabled = false;
       setStatusBadge('', '');
       setBusy(-1);
@@ -603,6 +606,7 @@
   }
 
   async function runBulkUpdate() {
+    if (localState.busyOp) return;
     const api = getApi();
     if (!api || typeof api.bulkUpdate !== 'function') {
       toast('Packages bulkUpdate API is unavailable', 'error');
@@ -629,6 +633,7 @@
       false
     );
     if (!ok) return;
+    if (localState.busyOp) return;
 
     localState.busyOp = true;
     localState.progress = { active: true, percent: 0, text: `Starting bulk update (${items.length})...`, current: 0, total: items.length };
@@ -668,6 +673,7 @@
   }
 
   async function runSingleInstallOrUpdate(pkgId) {
+    if (localState.busyOp) return;
     const api = getApi();
     if (!api || typeof api.applyOperation !== 'function') {
       toast('Packages applyOperation API is unavailable', 'error');
@@ -702,6 +708,7 @@
       isDanger
     );
     if (!ok) return;
+    if (localState.busyOp) return;
 
     localState.busyOp = true;
     setBusy(1, `${operation.toUpperCase()} ${pkg.id}`);
@@ -726,6 +733,8 @@
       toast(`${operation} failed: ${errText(err)}`, 'error');
     } finally {
       localState.busyOp = false;
+      localState.progress.active = false;
+      renderProgressBanner();
       setBusy(-1);
       renderUpdatesTable();
     }
@@ -835,6 +844,7 @@
   }
 
   async function openRollbackModal(pkgId) {
+    if (localState.busyOp) return;
     const api = getApi();
     if (!api || typeof api.applyOperation !== 'function') {
       toast('Packages applyOperation API is unavailable', 'error');
@@ -886,6 +896,7 @@
     });
 
     if (!form || !form.version) return;
+    if (localState.busyOp) return;
 
     localState.busyOp = true;
     setBusy(1, `ROLLBACK ${pkgId}`);
@@ -908,6 +919,8 @@
       toast(`Rollback failed: ${errText(err)}`, 'error');
     } finally {
       localState.busyOp = false;
+      localState.progress.active = false;
+      renderProgressBanner();
       setBusy(-1);
       renderUpdatesTable();
     }
@@ -1220,7 +1233,7 @@
             copyBtn.addEventListener('click', () => {
               const copyFn = getCtx().copyCmdToClipboard;
               if (typeof copyFn === 'function') {
-                copyFn(jsonText);
+                copyFn(jsonText, 'package list JSON');
               } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                 navigator.clipboard.writeText(jsonText).then(
                   () => toast('Copied package list JSON', 'success', 1800),
@@ -1559,9 +1572,10 @@
 
   function onProgress(data) {
     if (!data || data.source !== 'packages') return;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(data.percent) || 0)));
     localState.progress = {
-      active: true,
-      percent: Math.max(0, Math.min(100, Math.round(Number(data.percent) || 0))),
+      active: pct < 100,
+      percent: pct,
       text: String(data.text || ''),
       current: Number(data.current || 0),
       total: Number(data.total || 0),

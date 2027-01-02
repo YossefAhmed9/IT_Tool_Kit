@@ -10,6 +10,7 @@
     ctx: null,
     root: null,
     mounted: false,
+    keydownBound: false,
     view: 'workflows',
     workflows: [],
     workflowErrors: [],
@@ -32,6 +33,11 @@
 
   function getApi() {
     return (typeof window !== 'undefined' && window.ittoolkit) ? window.ittoolkit : null;
+  }
+
+  function scrollContentTop() {
+    const content = document.getElementById('content');
+    if (content && typeof content.scrollTop === 'number') content.scrollTop = 0;
   }
 
   function esc(value) {
@@ -277,8 +283,15 @@
   }
 
   function renderHeader() {
+    const isWorkflows = local.view === 'workflows';
+    const isSession = local.view === 'session';
     const isHistory = local.view === 'history';
+    const workflowsBtnClass = isWorkflows ? 'retro-btn primary' : 'retro-btn';
+    const sessionBtnClass = isSession ? 'retro-btn primary' : 'retro-btn';
     const historyBtnClass = isHistory ? 'retro-btn primary' : 'retro-btn';
+    const activeSessionBtn = local.session
+      ? `<button class="${sessionBtnClass}" data-ts-action="open-current-session" ${local.activeRun ? 'disabled' : ''}>[ ACTIVE SESSION ]</button>`
+      : '';
     return `
       <div class="screen-header">
         <div>
@@ -286,8 +299,10 @@
           <div class="screen-sub mono">READ-ONLY DIAGNOSIS &rarr; EVIDENCE &amp; LIKELY CAUSES &rarr; APPROVED REMEDIATION &rarr; VERIFICATION &rarr; HISTORY</div>
         </div>
         <div class="spacer"></div>
+        <button class="${workflowsBtnClass}" data-ts-action="back-workflows" ${local.activeRun ? 'disabled' : ''}>[ ← WORKFLOWS ]</button>
+        ${activeSessionBtn}
+        <button class="${historyBtnClass}" data-ts-action="toggle-history" ${local.activeRun ? 'disabled' : ''}>[ HISTORY ]</button>
         <button class="retro-btn" data-ts-action="refresh-workflows" ${local.workflowsLoading || local.activeRun ? 'disabled' : ''}>[ REFRESH WORKFLOWS ]</button>
-        <button class="${historyBtnClass}" data-ts-action="toggle-history">[ HISTORY ]</button>
       </div>`;
   }
 
@@ -374,7 +389,7 @@
           <div class="inline-actions">
             <button class="retro-btn compact" data-ts-action="rerun" ${local.activeRun || !session.workflowId ? 'disabled' : ''}>[ RE-RUN DIAGNOSIS ]</button>
             <button class="retro-btn compact" data-ts-export="${esc(session.sessionId)}" ${local.activeRun ? 'disabled' : ''}>[ EXPORT REPORT ]</button>
-            <button class="retro-btn compact" data-ts-action="back-workflows">[ BACK TO WORKFLOWS ]</button>
+            <button class="retro-btn compact" data-ts-action="back-workflows" ${local.activeRun ? 'disabled' : ''}>[ &larr; BACK TO WORKFLOWS ]</button>
           </div>
         </div>
         <div class="retro-card-body">
@@ -685,6 +700,11 @@
         ${renderCauses(local.session)}
         ${renderProposedActions(local.session)}
         ${renderLogSection(local.session)}
+        <div class="ts-session-footer inline-actions">
+          <button class="retro-btn primary" data-ts-action="back-workflows" ${local.activeRun ? 'disabled' : ''}>[ &larr; BACK TO WORKFLOWS ]</button>
+          <button class="retro-btn" data-ts-action="rerun" ${local.activeRun || !local.session.workflowId ? 'disabled' : ''}>[ RE-RUN DIAGNOSIS ]</button>
+          <button class="retro-btn" data-ts-export="${esc(local.session.sessionId)}" ${local.activeRun ? 'disabled' : ''}>[ EXPORT REPORT ]</button>
+        </div>
       </div>`;
   }
 
@@ -744,7 +764,7 @@
           <h3>MAINTENANCE HISTORY (${local.history.length})</h3>
           <div class="inline-actions">
             <button class="retro-btn compact" data-ts-action="refresh-history" ${local.historyLoading ? 'disabled' : ''}>[ REFRESH ]</button>
-            <button class="retro-btn compact" data-ts-action="back-workflows">[ BACK TO WORKFLOWS ]</button>
+            <button class="retro-btn compact" data-ts-action="back-workflows" ${local.activeRun ? 'disabled' : ''}>[ &larr; BACK TO WORKFLOWS ]</button>
           </div>
         </div>
         <div class="retro-card-body">
@@ -848,6 +868,7 @@
       local.session = session;
       clearSessionCaches();
       local.view = 'session';
+      scrollContentTop();
       toast(`${wfName}: ${session.resolutionStatus || 'Diagnosis complete'}`, resolutionBadgeClass(session.resolutionStatus) === 'success' ? 'success' : 'warning');
     } catch (e) {
       toast(`Diagnosis failed: ${e.message || String(e)}`, 'error', 4500);
@@ -1118,6 +1139,7 @@
     local.session = found;
     clearSessionCaches();
     local.view = 'session';
+    scrollContentTop();
     render();
   }
 
@@ -1131,23 +1153,31 @@
       if (btn.dataset.tsAction) {
         const act = btn.dataset.tsAction;
         if (act === 'refresh-workflows') {
-          loadWorkflows();
+          if (!local.activeRun) {
+            local.view = 'workflows';
+            scrollContentTop();
+            loadWorkflows();
+          }
         } else if (act === 'toggle-history') {
           if (local.view === 'history') {
-            local.view = local.session ? 'session' : 'workflows';
+            local.view = 'workflows';
+            scrollContentTop();
             render();
           } else {
             local.view = 'history';
+            scrollContentTop();
             loadHistory();
           }
         } else if (act === 'refresh-history') {
           loadHistory();
         } else if (act === 'back-workflows') {
           local.view = 'workflows';
+          scrollContentTop();
           render();
         } else if (act === 'open-current-session') {
           if (local.session) {
             local.view = 'session';
+            scrollContentTop();
             render();
           }
         } else if (act === 'rerun') {
@@ -1202,6 +1232,20 @@
       if (el.open) local.openStepDetails.add(el.dataset.tsStepId);
       else local.openStepDetails.delete(el.dataset.tsStepId);
     }, true);
+
+    if (!local.keydownBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      local.keydownBound = true;
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        if (getState().activeScreen !== 'troubleshoot') return;
+        if (local.activeRun || local.view === 'workflows') return;
+        if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+        ev.preventDefault();
+        local.view = 'workflows';
+        scrollContentTop();
+        render();
+      });
+    }
   }
 
   function mount(ctx) {
@@ -1219,10 +1263,16 @@
     loadWorkflows();
   }
 
-  function onShow(ctx) {
+  function onShow(ctx, opts) {
     local.ctx = ctx || local.ctx;
     if (!local.mounted) {
       mount(local.ctx);
+      return;
+    }
+    if (opts && opts.alreadyActive && !local.activeRun && local.view !== 'workflows') {
+      local.view = 'workflows';
+      scrollContentTop();
+      render();
       return;
     }
     if (!local.workflowsLoaded && !local.workflowsLoading) {

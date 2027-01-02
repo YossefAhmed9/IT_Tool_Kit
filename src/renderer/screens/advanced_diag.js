@@ -15,7 +15,7 @@
     root: null,
     mounted: false,
     loaded: false,
-    busy: false,
+    busyCount: 0,
     tools: [],
     searchDirs: [],
     catalogErrors: [],
@@ -66,7 +66,7 @@
   }
 
   function setBusy(delta, label) {
-    local.busy = delta > 0 ? true : false;
+    local.busyCount = Math.max(0, local.busyCount + delta);
     if (local.ctx && typeof local.ctx.setBusy === 'function') {
       local.ctx.setBusy(delta, label);
     }
@@ -143,8 +143,8 @@
                 return `<option value="${esc(a.machineId)}" ${local.selectedMachineId === a.machineId ? 'selected' : ''}>${esc(label)}</option>`;
               }).join('')}
             </select>
-            <button class="retro-btn compact" data-adv-action="refresh-assets" ${local.busy ? 'disabled' : ''}>[ REFRESH ASSETS ]</button>
-            <button class="retro-btn primary" data-adv-action="attach-history" ${(!hasResult || !hasAsset || local.busy) ? 'disabled' : ''}>[ ATTACH TO MACHINE HISTORY ]</button>
+            <button class="retro-btn compact" data-adv-action="refresh-assets" ${local.busyCount > 0 ? 'disabled' : ''}>[ REFRESH ASSETS ]</button>
+            <button class="retro-btn primary" data-adv-action="attach-history" ${(!hasResult || !hasAsset || local.busyCount > 0) ? 'disabled' : ''}>[ ATTACH TO MACHINE HISTORY ]</button>
           </div>
           ${local.lastAttachInfo ? `
             <div class="callout info" style="margin-top:10px;margin-bottom:0;">
@@ -245,7 +245,7 @@
                 <div class="adv-tool-meta mono muted">Action ID: <b>${esc(t.builtinActionId || '-')}</b></div>
                 ${renderBuiltinParams(t)}
                 <div class="inline-actions adv-actions" style="margin-top:10px;">
-                  <button class="retro-btn primary compact" data-adv-run="${esc(t.id)}" ${local.busy ? 'disabled' : ''}>[ RUN TOOL ]</button>
+                  <button class="retro-btn primary compact" data-adv-run="${esc(t.id)}" ${local.busyCount > 0 ? 'disabled' : ''}>[ RUN TOOL ]</button>
                 </div>
               </div>
             </div>`).join('') : '<div class="empty-inline mono">No built-in diagnostic tools loaded from catalog.</div>'}
@@ -352,7 +352,7 @@
           ${extTools.length ? extTools.map((t) => {
             const ver = local.verifications[t.id] || null;
             const trust = getTrustBadgeInfo(t);
-            const canLaunch = isLaunchAllowed(t) && !local.busy;
+            const canLaunch = isLaunchAllowed(t) && local.busyCount === 0;
             const url = safeHttpsUrl(t.sourceUrl);
             const customVal = Object.prototype.hasOwnProperty.call(local.customPaths, t.id) ? local.customPaths[t.id] : '';
 
@@ -390,7 +390,7 @@
                       </div>
                     </div>` : ''}
                   <div class="inline-actions adv-actions" style="margin-top:8px;">
-                    <button class="retro-btn compact" data-adv-verify="${esc(t.id)}" ${local.busy ? 'disabled' : ''}>[ VERIFY SIGNATURE ]</button>
+                    <button class="retro-btn compact" data-adv-verify="${esc(t.id)}" ${local.busyCount > 0 ? 'disabled' : ''}>[ VERIFY SIGNATURE ]</button>
                     <button class="retro-btn primary compact" data-adv-launch="${esc(t.id)}" ${canLaunch ? '' : 'disabled'} title="${canLaunch ? 'Launch verified Microsoft-signed executable' : 'Blocked until Microsoft Authenticode verification passes'}">[ LAUNCH EXTERNAL ]</button>
                   </div>
                 </div>
@@ -423,7 +423,7 @@
             <div class="screen-sub mono">BUILT-IN DIAGNOSTIC TOOLS &amp; VERIFIED EXTERNAL SYSINTERNALS INTEGRATIONS</div>
           </div>
           <div class="spacer"></div>
-          <button class="retro-btn" data-adv-action="refresh-all" ${local.busy ? 'disabled' : ''}>[ REFRESH TOOLS ]</button>
+          <button class="retro-btn" data-adv-action="refresh-all" ${local.busyCount > 0 ? 'disabled' : ''}>[ REFRESH TOOLS ]</button>
         </div>
         ${errorsHtml}
         ${renderAttachBar()}
@@ -500,6 +500,7 @@
   }
 
   async function handleRunBuiltin(toolId) {
+    if (local.busyCount > 0) return;
     const api = getIntegrationsApi();
     if (!api) return;
     const tool = local.tools.find((t) => t && t.id === toolId);
@@ -507,6 +508,7 @@
     const params = buildParamsForTool(toolId);
 
     setBusy(1, `RUNNING ${label.toUpperCase()}`);
+    render();
     try {
       const res = await api.runBuiltin(toolId, params);
       local.lastResult = res;
@@ -526,6 +528,7 @@
   }
 
   async function handleVerifyTool(toolId) {
+    if (local.busyCount > 0) return;
     const api = getIntegrationsApi();
     if (!api) return;
     const tool = local.tools.find((t) => t && t.id === toolId);
@@ -534,6 +537,7 @@
     const candidateKey = getEffectiveCandidatePath(tool);
 
     setBusy(1, `VERIFYING ${tool.name.toUpperCase()}`);
+    render();
     try {
       const ver = await api.verifyTool(toolId, customPath);
       local.verifications[toolId] = { ...ver, candidateKey };
@@ -561,6 +565,7 @@
   }
 
   async function handleLaunchExternal(toolId) {
+    if (local.busyCount > 0) return;
     const api = getIntegrationsApi();
     if (!api) return;
     const tool = local.tools.find((t) => t && t.id === toolId);
@@ -571,6 +576,7 @@
     }
     const customPath = getCustomPathFor(tool);
     setBusy(1, `LAUNCHING ${tool.name.toUpperCase()}`);
+    render();
     try {
       const res = await api.launchExternal(toolId, customPath);
       if (res && res.launched) {
@@ -597,6 +603,7 @@
   }
 
   async function handleAttachToHistory() {
+    if (local.busyCount > 0) return;
     const api = getIntegrationsApi();
     if (!api || !local.lastResult) {
       toast('Run a diagnostic tool first before attaching to machine history', 'warning');
@@ -607,6 +614,7 @@
       return;
     }
     setBusy(1, 'ATTACHING TO MACHINE HISTORY');
+    render();
     try {
       const info = await api.attachToMachineHistory(local.selectedMachineId, local.lastResult);
       local.lastAttachInfo = info;
@@ -648,7 +656,7 @@
       if (t.id === 'adv-asset-select') {
         local.selectedMachineId = t.value;
         const btn = local.root.querySelector('[data-adv-action="attach-history"]');
-        if (btn) btn.disabled = !local.lastResult || !local.selectedMachineId || local.busy;
+        if (btn) btn.disabled = !local.lastResult || !local.selectedMachineId || local.busyCount > 0;
       } else if (t.id === 'adv-ev-log') {
         local.eventParams.LogName = t.value;
       } else if (t.id === 'adv-tcp-state') {

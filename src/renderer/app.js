@@ -91,6 +91,23 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+const modalCloseStack = [];
+
+function syncActiveModalClose() {
+  state.activeModalClose = modalCloseStack.length ? modalCloseStack[modalCloseStack.length - 1] : null;
+}
+
+function pushModalClose(fn) {
+  modalCloseStack.push(fn);
+  syncActiveModalClose();
+}
+
+function popModalClose(fn) {
+  const idx = modalCloseStack.lastIndexOf(fn);
+  if (idx !== -1) modalCloseStack.splice(idx, 1);
+  syncActiveModalClose();
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -147,14 +164,18 @@ function confirmAction(title, desc, cmd, runLabel = 'RUN', isDanger = false) {
     runBtn.textContent = `[ ${runLabel} ]`;
     runBtn.className = `retro-btn ${isDanger ? 'danger' : 'primary'}`;
     $('confirm-modal').classList.remove('hidden');
+    let done = false;
     const close = (ok) => {
+      if (done) return;
+      done = true;
       $('confirm-modal').classList.add('hidden');
       $('confirm-cancel').onclick = null;
       $('confirm-run').onclick = null;
-      state.activeModalClose = null;
+      popModalClose(closeHandler);
       resolve(ok);
     };
-    state.activeModalClose = () => close(false);
+    const closeHandler = () => close(false);
+    pushModalClose(closeHandler);
     $('confirm-cancel').onclick = () => close(false);
     $('confirm-run').onclick = () => close(true);
     runBtn.focus();
@@ -165,20 +186,24 @@ function openFormModal({ title, html, okLabel = 'OK', cancelLabel = 'CANCEL', hi
   return new Promise((resolve) => {
     $('form-modal-title').textContent = String(title).toUpperCase();
     $('form-modal-body').innerHTML = html;
+    $('form-modal-ok').className = 'retro-btn primary';
     $('form-modal-ok').textContent = `[ ${okLabel} ]`;
     $('form-modal-cancel').textContent = `[ ${cancelLabel} ]`;
     $('form-modal-cancel').classList.toggle('hidden', hideCancel);
     $('form-modal').classList.remove('hidden');
-    if (onRender) onRender($('form-modal-body'));
 
+    let done = false;
     const close = (val) => {
+      if (done) return;
+      done = true;
       $('form-modal').classList.add('hidden');
       $('form-modal-ok').onclick = null;
       $('form-modal-cancel').onclick = null;
-      state.activeModalClose = null;
+      popModalClose(closeHandler);
       resolve(val);
     };
-    state.activeModalClose = () => close(null);
+    const closeHandler = () => close(null);
+    pushModalClose(closeHandler);
     $('form-modal-cancel').onclick = () => close(null);
     $('form-modal-ok').onclick = () => {
       if (onConfirm) {
@@ -189,14 +214,31 @@ function openFormModal({ title, html, okLabel = 'OK', cancelLabel = 'CANCEL', hi
         close(true);
       }
     };
-    const firstInput = $('form-modal-body').querySelector('input, select');
-    if (firstInput) firstInput.focus();
-    else $('form-modal-ok').focus();
+
+    if (onRender) {
+      try {
+        onRender($('form-modal-body'));
+      } catch (err) {
+        console.error('openFormModal onRender failed:', err);
+        showToast(`Modal error: ${(err && err.message) || String(err)}`, 'error', 4500);
+      }
+    }
+
+    if (!done) {
+      const firstInput = $('form-modal-body').querySelector('input, select');
+      if (firstInput) firstInput.focus();
+      else $('form-modal-ok').focus();
+    }
   });
 }
 
 function switchScreen(name) {
+  const alreadyActive = state.activeScreen === name;
   state.activeScreen = name;
+  if (!alreadyActive) {
+    const content = $('content');
+    if (content) content.scrollTop = 0;
+  }
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.screen === name));
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === `screen-${name}`));
   if (name === 'dashboard') scheduleMetricsPoll(true);
@@ -208,7 +250,7 @@ function switchScreen(name) {
   if (name === 'internals') loadInternalsTab(state.activeInternalsTab);
   if (name === 'storage') loadStorageTab(state.activeStorageTab);
   if (window.ITToolkitScreens && window.ITToolkitScreens[name] && typeof window.ITToolkitScreens[name].onShow === 'function') {
-    window.ITToolkitScreens[name].onShow(screenCtx);
+    window.ITToolkitScreens[name].onShow(screenCtx, { alreadyActive });
   }
   if (name === 'logs' && state.logView === 'audit') loadAuditLog();
 }
@@ -807,8 +849,12 @@ function renderAppDetail(appObj) {
     const ok = await confirmAction(`Fix ${appObj.name}`, `Run catalog fix rule (${appObj.fix || 'reinstall'}).`, `fixApp(${appObj.catalogId})`);
     if (!ok) return;
     setBusy(1, `FIXING ${appObj.name}`);
-    const res = await window.ittoolkit.apps.fix(appObj, { isAdmin: state.isAdmin, internetUp: state.internetUp, wingetAvailable: state.wingetAvailable });
-    setBusy(-1);
+    let res;
+    try {
+      res = await window.ittoolkit.apps.fix(appObj, { isAdmin: state.isAdmin, internetUp: state.internetUp, wingetAvailable: state.wingetAvailable });
+    } finally {
+      setBusy(-1);
+    }
     showToast(res.summary, res.status === 'ok' ? 'success' : 'error');
     if (res.status === 'ok') await runSingleAppHealthCheck(appObj);
     renderAppsTable();
@@ -818,8 +864,12 @@ function renderAppDetail(appObj) {
     const ok = await confirmAction(`Repair ${appObj.name}`, 'Attempt MSI repair or reinstall from catalog.', `repairApp(${appObj.name})`);
     if (!ok) return;
     setBusy(1, `REPAIRING ${appObj.name}`);
-    const res = await window.ittoolkit.apps.repair(appObj, { isAdmin: state.isAdmin, internetUp: state.internetUp, wingetAvailable: state.wingetAvailable });
-    setBusy(-1);
+    let res;
+    try {
+      res = await window.ittoolkit.apps.repair(appObj, { isAdmin: state.isAdmin, internetUp: state.internetUp, wingetAvailable: state.wingetAvailable });
+    } finally {
+      setBusy(-1);
+    }
     showToast(res.summary, res.status === 'ok' ? 'success' : 'error');
   };
   $('act-app-open').onclick = () => {
@@ -829,8 +879,12 @@ function renderAppDetail(appObj) {
     const ok = await confirmAction(`Uninstall ${appObj.name}`, 'Remove this application from the PC.', appObj.wingetId || appObj.quietUninstall || appObj.uninstallString, 'UNINSTALL', true);
     if (!ok) return;
     setBusy(1, `UNINSTALLING ${appObj.name}`);
-    const res = await window.ittoolkit.apps.uninstall(appObj);
-    setBusy(-1);
+    let res;
+    try {
+      res = await window.ittoolkit.apps.uninstall(appObj);
+    } finally {
+      setBusy(-1);
+    }
     showToast(res.summary, res.status === 'ok' ? 'success' : 'error');
     if (res.status === 'ok') {
       state.inventory = state.inventory.filter((x) => x.name !== appObj.name);
@@ -937,9 +991,15 @@ function renderDiagTests() {
         ev.target.disabled = true;
         ev.target.textContent = '[ ... ]';
         setBusy(1, `RUNNING ${t.id}`);
-        const res = await window.ittoolkit.diagnose.runOne(script, t.id);
-        setBusy(-1);
-        if (res.data && Array.isArray(res.data.tests)) {
+        let res;
+        try {
+          res = await window.ittoolkit.diagnose.runOne(script, t.id);
+        } finally {
+          setBusy(-1);
+          ev.target.disabled = false;
+          ev.target.textContent = '[ RUN ]';
+        }
+        if (res && res.data && Array.isArray(res.data.tests)) {
           mergeDiagResults(res.data.tests);
           state.selectedDiagId = t.id;
           renderDiagTests();
@@ -1381,8 +1441,14 @@ function renderDiskCleanup() {
       ev.target.disabled = true;
       ev.target.textContent = '[ ... ]';
       setBusy(1, `PREVIEW: ${a.id}`);
-      const res = await window.ittoolkit.actions.run(a.id, 'Preview', getActionParams(a, state.diskCleanupParams[a.id]));
-      setBusy(-1);
+      let res;
+      try {
+        res = await window.ittoolkit.actions.run(a.id, 'Preview', getActionParams(a, state.diskCleanupParams[a.id]));
+      } finally {
+        setBusy(-1);
+        ev.target.disabled = false;
+        ev.target.textContent = '[ PREVIEW ]';
+      }
       state.diskCleanupPreview[a.id] = {
         status: res.status,
         summary: res.summary,
@@ -1541,8 +1607,12 @@ function renderCleanup(tasks) {
         if (!ok) return;
       }
       setBusy(1, `${t.name}: ${mode}`);
-      const res = await window.ittoolkit.cleanup.runTask(t.id, mode);
-      setBusy(-1);
+      let res;
+      try {
+        res = await window.ittoolkit.cleanup.runTask(t.id, mode);
+      } finally {
+        setBusy(-1);
+      }
       showToast(`${t.name}: ${res.summary}`, res.status === 'ok' ? 'success' : 'error');
       await refreshCleanup();
     };
@@ -1667,8 +1737,12 @@ async function loadAiTab(tab) {
         const args = ['-Template', id];
         if (state.settings.offlineMode || !state.internetUp) args.push('-Offline');
         setBusy(1, `CREATING ${id}`);
-        const res = await window.ittoolkit.ai.runTab('ai_env_create.ps1', args);
-        setBusy(-1);
+        let res;
+        try {
+          res = await window.ittoolkit.ai.runTab('ai_env_create.ps1', args);
+        } finally {
+          setBusy(-1);
+        }
         showToast(res.summary, res.status === 'ok' ? 'success' : 'error');
         if (res.status === 'ok') loadAiTab('envs');
         else out.textContent = `[${res.status.toUpperCase()}] ${res.summary} ${(res.messages || []).join(' | ')}`;
@@ -1680,8 +1754,12 @@ async function loadAiTab(tab) {
         const out = $(`env-res-${id}`);
         out.textContent = 'RUNNING SMOKE TEST...';
         setBusy(1, `TESTING ${id}`);
-        const res = await window.ittoolkit.ai.runTab('ai_env_test.ps1', ['-Template', id]);
-        setBusy(-1);
+        let res;
+        try {
+          res = await window.ittoolkit.ai.runTab('ai_env_test.ps1', ['-Template', id]);
+        } finally {
+          setBusy(-1);
+        }
         const pkgs = res.data && res.data.smoke && res.data.smoke.packages;
         if (pkgs) {
           out.innerHTML = `<div style="margin-bottom:6px;"><span class="badge ${res.status === 'ok' ? 'success' : 'error'}">${escapeHtml(res.summary)}</span></div>` +
@@ -1699,8 +1777,12 @@ async function loadAiTab(tab) {
         const ok = await confirmAction(`Delete ${id}?`, `Delete virtual environment folder for "${id}" and remove its Jupyter kernel.`, `ai_env_delete.ps1 -Template ${id}`, 'DELETE', true);
         if (!ok) return;
         setBusy(1, `DELETING ${id}`);
-        const res = await window.ittoolkit.ai.deleteEnv(id);
-        setBusy(-1);
+        let res;
+        try {
+          res = await window.ittoolkit.ai.deleteEnv(id);
+        } finally {
+          setBusy(-1);
+        }
         showToast(res.summary, res.status === 'ok' ? 'success' : 'error');
         loadAiTab('envs');
       };
@@ -3702,8 +3784,11 @@ function bindEvents() {
     });
     if (!ok) return;
     setBusy(1, 'APPLYING LAB STANDARD');
-    await window.ittoolkit.cleanup.runAll('Persist');
-    setBusy(-1);
+    try {
+      await window.ittoolkit.cleanup.runAll('Persist');
+    } finally {
+      setBusy(-1);
+    }
     await refreshCleanup();
     showToast('Lab standard applied', 'success');
   };
@@ -3712,8 +3797,11 @@ function bindEvents() {
     const ok = await confirmAction('Remove All Lab Cleanup', 'Unregister all persistence and revert policies/settings where supported.', 'cleanup_*.ps1 -Mode Remove', 'REMOVE ALL', true);
     if (!ok) return;
     setBusy(1, 'REMOVING LAB CLEANUP');
-    await window.ittoolkit.cleanup.runAll('Remove');
-    setBusy(-1);
+    try {
+      await window.ittoolkit.cleanup.runAll('Remove');
+    } finally {
+      setBusy(-1);
+    }
     await refreshCleanup();
     showToast('Lab cleanup removed', 'info');
   };
@@ -3862,6 +3950,7 @@ function bindEvents() {
       return;
     }
     if (e.ctrlKey && !e.shiftKey && !e.altKey) {
+      if (modalCloseStack.length > 0) return;
       if (e.key >= '1' && e.key <= '9') {
         e.preventDefault();
         switchScreen(SCREEN_ORDER[Number(e.key) - 1]);

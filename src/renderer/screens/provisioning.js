@@ -1398,7 +1398,12 @@
     if (!local.root) return;
     local.root.addEventListener('click', handleClick);
     local.root.addEventListener('input', (ev) => syncConfigInputValue(ev.target));
-    local.root.addEventListener('change', (ev) => syncConfigInputValue(ev.target));
+    local.root.addEventListener('change', (ev) => {
+      syncConfigInputValue(ev.target);
+      if (ev.target && ev.target.id === 'prov-dry-run' && local.planResult) {
+        render();
+      }
+    });
   }
 
   function mount(ctx) {
