@@ -978,6 +978,244 @@
       ],
       "estimatedSeconds": 20,
       "tags": ["network", "subnet", "scan", "discovery", "hosts", "ping sweep"]
+    },
+    {
+      "id": "pkg_winget",
+      "name": "WinGet Package Manager",
+      "description": "Detect package sources, list installed/updatable packages, and install, upgrade, uninstall, or roll back WinGet packages with optional cache download.",
+      "category": "packages",
+      "script": "pkg_winget.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "ListUpdates", "label": "Operation" },
+        { "name": "PackageId", "type": "string", "default": "", "label": "Package ID" },
+        { "name": "Version", "type": "string", "default": "", "label": "Version" },
+        { "name": "Source", "type": "string", "default": "winget", "label": "Source" },
+        { "name": "Silent", "type": "boolean", "default": true, "boolArg": true, "label": "Silent mode" },
+        { "name": "DownloadOnly", "type": "boolean", "default": false, "boolArg": true, "label": "Download only to cache" },
+        { "name": "CacheDir", "type": "string", "default": "", "label": "Cache directory" }
+      ],
+      "estimatedSeconds": 60,
+      "tags": ["packages", "winget", "install", "upgrade", "update", "uninstall", "rollback", "cache"]
+    },
+    {
+      "id": "pkg_schedule",
+      "name": "Scheduled Update Check",
+      "description": "Inspect, enable, or disable the scheduled WinGet package update check task.",
+      "category": "packages",
+      "script": "pkg_schedule.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "Status", "label": "Operation" },
+        { "name": "Schedule", "type": "string", "default": "Weekly", "label": "Schedule" },
+        { "name": "AutoInstall", "type": "boolean", "default": false, "boolArg": true, "label": "Auto-install updates" },
+        { "name": "TaskName", "type": "string", "default": "ITToolkit_UpdateCheck", "label": "Task name" }
+      ],
+      "estimatedSeconds": 10,
+      "tags": ["packages", "schedule", "winget", "task", "update"]
+    },
+    {
+      "id": "drv_inventory",
+      "name": "Driver Inventory",
+      "description": "Enumerate signed drivers and PnP device health with filtering for problems, third-party, or unsigned packages.",
+      "category": "hardware",
+      "script": "drv_inventory.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Filter", "type": "string", "default": "All", "label": "Filter" }
+      ],
+      "estimatedSeconds": 10,
+      "tags": ["hardware", "driver", "inventory", "pnp", "unsigned", "third-party"]
+    },
+    {
+      "id": "drv_manage",
+      "name": "Driver Pack Manager",
+      "description": "Export third-party driver packs, import offline driver packs, or remove specific oem*.inf packages with explicit confirmation.",
+      "category": "hardware",
+      "script": "drv_manage.ps1",
+      "risk": "caution",
+      "needsAdmin": true,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "Export", "label": "Operation" },
+        { "name": "PackDir", "type": "string", "default": "", "label": "Driver pack directory" },
+        { "name": "InfName", "type": "string", "default": "", "label": "INF package name" },
+        { "name": "ConfirmRemoval", "type": "boolean", "default": false, "switch": true, "label": "Confirm removal" }
+      ],
+      "estimatedSeconds": 60,
+      "tags": ["hardware", "driver", "export", "import", "remove", "pnputil", "inf"]
+    },
+    {
+      "id": "prn_manage",
+      "name": "Printer Manager",
+      "description": "List printers, test network port connectivity, inspect or clear print queues, restart Spooler, add/remove printers, and print test pages.",
+      "category": "hardware",
+      "script": "prn_manage.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "List", "label": "Operation" },
+        { "name": "PrinterName", "type": "string", "default": "", "label": "Printer name" },
+        { "name": "HostAddress", "type": "string", "default": "", "label": "Host / IP address" },
+        { "name": "PortNumber", "type": "number", "default": 9100, "label": "Port number" },
+        { "name": "DriverName", "type": "string", "default": "", "label": "Driver name" },
+        { "name": "JobId", "type": "number", "default": 0, "label": "Job ID" },
+        { "name": "ConfirmClearQueue", "type": "boolean", "default": false, "switch": true, "label": "Confirm clear queue" },
+        { "name": "ConfirmSpoolerRestart", "type": "boolean", "default": false, "switch": true, "label": "Confirm spooler restart" }
+      ],
+      "estimatedSeconds": 15,
+      "tags": ["hardware", "printer", "spooler", "queue", "network printer", "port"]
+    },
+    {
+      "id": "prov_system_config",
+      "name": "System Provisioning Config",
+      "description": "Configure workstation computer name, time zone, and power plan during provisioning (no automatic reboot).",
+      "category": "provisioning",
+      "script": "prov_system_config.ps1",
+      "risk": "caution",
+      "needsAdmin": true,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "ComputerName", "type": "string", "default": "", "label": "Computer name" },
+        { "name": "TimeZoneId", "type": "string", "default": "", "label": "Time zone ID" },
+        { "name": "PowerPlan", "type": "string", "default": "", "label": "Power plan" }
+      ],
+      "estimatedSeconds": 15,
+      "tags": ["provisioning", "rename", "timezone", "power plan", "setup"]
+    },
+    {
+      "id": "asset_collect",
+      "name": "Collect Asset Inventory",
+      "description": "Collect local hardware, OS, storage, GPU, network, activation, and driver summary metrics for asset tracking.",
+      "category": "diagnose",
+      "script": "asset_collect.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [],
+      "estimatedSeconds": 10,
+      "tags": ["asset", "inventory", "hardware", "identity", "summary"]
+    },
+    {
+      "id": "winpe_builder",
+      "name": "WinPE Recovery Media Builder",
+      "description": "Detect Windows ADK/WinPE tooling, stage recovery workspaces, build bootable ISOs, or create bootable USB drives with strict device confirmation.",
+      "category": "recovery",
+      "script": "winpe_builder.ps1",
+      "risk": "destructive",
+      "needsAdmin": true,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "Detect", "label": "Operation" },
+        { "name": "WorkspaceDir", "type": "string", "default": "", "label": "Workspace directory" },
+        { "name": "IsoPath", "type": "string", "default": "", "label": "ISO output path" },
+        { "name": "DriversDir", "type": "string", "default": "", "label": "Drivers directory" },
+        { "name": "DiskNumber", "type": "number", "default": -1, "label": "USB disk number" },
+        { "name": "ConfirmDeviceName", "type": "string", "default": "", "label": "Exact USB device name" },
+        { "name": "Architecture", "type": "string", "default": "amd64", "label": "Architecture" }
+      ],
+      "estimatedSeconds": 120,
+      "tags": ["recovery", "winpe", "iso", "usb", "adk", "bootable"]
+    },
+    {
+      "id": "winpe_offline_tools",
+      "name": "WinPE Offline Recovery Tools",
+      "description": "Inspect disks and Windows images, export offline drivers, check crash dumps, diagnose boot issues, or safely copy data from offline volumes.",
+      "category": "recovery",
+      "script": "winpe_offline_tools.ps1",
+      "risk": "caution",
+      "needsAdmin": false,
+      "supportsPreview": true,
+      "supportsUndo": false,
+      "params": [
+        { "name": "Operation", "type": "string", "default": "InspectDisksAndImages", "label": "Operation" },
+        { "name": "TargetVolume", "type": "string", "default": "C:", "label": "Target volume" },
+        { "name": "OutputDir", "type": "string", "default": "", "label": "Output directory" },
+        { "name": "SourcePath", "type": "string", "default": "", "label": "Source path" },
+        { "name": "DestPath", "type": "string", "default": "", "label": "Destination path" }
+      ],
+      "estimatedSeconds": 45,
+      "tags": ["recovery", "winpe", "offline", "disks", "drivers", "boot", "copy"]
+    },
+    {
+      "id": "diag_crash_dumps",
+      "name": "Crash Dump Analyzer",
+      "description": "Inspect Windows minidumps and MEMORY.DMP, recent BugCheck/Kernel-Power events, and optional Debugging Tools availability.",
+      "category": "diagnose",
+      "script": "diag_crash_dumps.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [],
+      "estimatedSeconds": 10,
+      "tags": ["diagnose", "crash", "dump", "bsod", "bugcheck", "minidump"]
+    },
+    {
+      "id": "diag_driver_store",
+      "name": "Driver Store Inspector",
+      "description": "Enumerate third-party packages in the Windows Driver Store via pnputil.exe and flag duplicate older or unsigned packages.",
+      "category": "diagnose",
+      "script": "diag_driver_store.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [],
+      "estimatedSeconds": 10,
+      "tags": ["diagnose", "driver", "store", "pnputil", "duplicates", "unsigned"]
+    },
+    {
+      "id": "diag_events_advanced",
+      "name": "Advanced Event Correlator",
+      "description": "Filter System, Application, or Setup event logs by level, time window, provider, and event ID with failure clustering.",
+      "category": "diagnose",
+      "script": "diag_events_advanced.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "LogName", "type": "string", "default": "System", "label": "Event log name" },
+        { "name": "Level", "type": "string", "default": "Error,Warning", "label": "Severity levels" },
+        { "name": "Hours", "type": "number", "default": 72, "label": "Lookback hours" },
+        { "name": "Provider", "type": "string", "default": "", "label": "Provider filter" },
+        { "name": "EventId", "type": "number", "default": 0, "label": "Event ID (0 = any)" },
+        { "name": "Limit", "type": "number", "default": 100, "label": "Max events" }
+      ],
+      "estimatedSeconds": 12,
+      "tags": ["diagnose", "events", "logs", "correlation", "errors", "warnings"]
+    },
+    {
+      "id": "diag_ram_analysis",
+      "name": "Advanced RAM Analysis",
+      "description": "Analyze physical RAM usage, commit charge, paged/non-paged kernel pool sizes, and top memory-consuming processes.",
+      "category": "diagnose",
+      "script": "diag_ram_analysis.ps1",
+      "risk": "safe",
+      "needsAdmin": false,
+      "supportsPreview": false,
+      "supportsUndo": false,
+      "params": [
+        { "name": "TopCount", "type": "number", "default": 25, "label": "Top processes count" }
+      ],
+      "estimatedSeconds": 8,
+      "tags": ["diagnose", "ram", "memory", "pool", "commit", "processes"]
     }
   ]
 }

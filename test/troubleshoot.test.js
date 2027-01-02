@@ -40,7 +40,7 @@ function makeIsolatedEngine(tempDir) {
   }
 }
 
-test('catalog/workflows.json loads cleanly with 7 workflows and valid action references', () => {
+test('catalog/workflows.json loads cleanly with 11 workflows and valid action references', () => {
   const dir = makeTempDir('ittoolkit-m2-wf-');
   try {
     const engine = makeIsolatedEngine(dir);
@@ -50,12 +50,31 @@ test('catalog/workflows.json loads cleanly with 7 workflows and valid action ref
 
     const wfRes = engine.troubleshoot.loadWorkflows();
     assert.deepEqual(wfRes.errors, []);
-    assert.equal(wfRes.workflows.length, 7);
+    assert.equal(wfRes.workflows.length, 11);
 
     const noNet = wfRes.workflows.find((w) => w.id === 'no_internet');
     const slowPc = wfRes.workflows.find((w) => w.id === 'slow_computer');
     assert.ok(noNet && noNet.featured === true, 'no_internet must exist and be featured');
     assert.ok(slowPc && slowPc.featured === true, 'slow_computer must exist and be featured');
+
+    const newM2Ids = [
+      'high_cpu_usage',
+      'high_ram_usage',
+      'windows_startup_problem',
+      'bsod_crash_investigation',
+    ];
+    for (const id of newM2Ids) {
+      const wf = wfRes.workflows.find((w) => w.id === id);
+      assert.ok(wf, `Missing new M2 workflow: ${id}`);
+      assert.ok(typeof wf.name === 'string' && wf.name.trim().length > 0, `${id} missing name`);
+      assert.ok(typeof wf.category === 'string' && wf.category.trim().length > 0, `${id} missing category`);
+      assert.ok(typeof wf.symptom === 'string' && wf.symptom.trim().length > 0, `${id} missing symptom`);
+      assert.ok(Array.isArray(wf.steps) && wf.steps.length > 0, `${id} must have at least one step`);
+      assert.ok(Array.isArray(wf.rules) && wf.rules.length > 0, `${id} must have at least one rule`);
+      for (const step of wf.steps) {
+        assert.ok(typeof step.why === 'string' && step.why.trim().length > 0, `${id}.${step.id} missing why`);
+      }
+    }
 
     for (const wf of wfRes.workflows) {
       for (const step of wf.steps) {

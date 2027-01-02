@@ -1409,6 +1409,778 @@
           "proposedActions": []
         }
       ]
+    },
+    {
+      "id": "high_cpu_usage",
+      "name": "High CPU Usage",
+      "category": "Performance",
+      "symptom": "CPU stays pinned near 100%, fans run loudly, or apps stutter and freeze.",
+      "description": "Checks hardware/thermals, memory pressure, startup items & stopped services, and recent system errors to narrow down sustained CPU load.",
+      "prerequisites": [
+        "Standard user works for most checks; CPU temperature, SFC, and DISM require Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "hardware",
+          "name": "Hardware, BIOS & Thermals",
+          "why": "Check CPU inventory, BIOS age, and thermal readings for throttling or overheating.",
+          "actionId": "diag_hardware",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "memory",
+          "name": "Memory Pressure & Top Processes",
+          "why": "Heavy paging and runaway processes frequently drive sustained CPU spikes.",
+          "actionId": "diag_memory",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "startup",
+          "name": "Startup Items & Auto Services",
+          "why": "Identify excessive startup launchers or stuck automatic services retrying continuously.",
+          "actionId": "diag_startup",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "System & App Error Logs",
+          "why": "Surface crashing background services, driver loops, or OS faults elevating CPU usage.",
+          "actionId": "diag_events",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "cpu_thermal_or_hardware",
+          "when": {
+            "stepId": "hardware",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Elevated temperatures, aging BIOS, or hardware throttling may be reducing CPU headroom and keeping utilization high.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Inspect cooling vents and fans, clear bloated temp/app caches, and review top active processes in Internals.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Clears stale temporary files that background indexers and installers repeatedly scan.",
+              "verifyStepIds": ["hardware", "memory"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Removes overgrown IDE, conferencing, and tooling caches that can stall background workers.",
+              "verifyStepIds": ["memory"]
+            }
+          ]
+        },
+        {
+          "id": "cpu_memory_paging",
+          "when": {
+            "stepId": "memory",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "High RAM utilization is forcing heavy memory compression and pagefile thrashing, spiking CPU usage.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Close runaway apps listed in evidence and clear stale temp and application caches.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes temporary clutter and eases disk pressure during memory paging.",
+              "verifyStepIds": ["memory"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears cached assets for Teams, Zoom, Office, VS Code, Gradle, and Dart Pub.",
+              "verifyStepIds": ["memory"]
+            }
+          ]
+        },
+        {
+          "id": "cpu_startup_overhead",
+          "when": {
+            "stepId": "startup",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Excessive startup programs or stopped automatic services retrying in the background are consuming CPU cycles.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Review startup entries in Internals > Autoruns, clear app caches, and verify stuck services.",
+          "proposedActions": [
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Eliminates stale cache files that startup apps re-process on logon.",
+              "verifyStepIds": ["startup"]
+            },
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes stale installer and updater temp artifacts left in %TEMP% and Windows\\Temp.",
+              "verifyStepIds": ["startup"]
+            }
+          ]
+        },
+        {
+          "id": "cpu_system_faults",
+          "when": {
+            "stepId": "events",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Repeated Windows service crashes or corrupted system binaries may be triggering high-CPU restart loops.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Run SFC and DISM to verify and repair protected Windows files and the component store.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Scans and restores damaged protected Windows system files causing fault loops.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store image so SFC and OS services operate cleanly.",
+              "verifyStepIds": ["events"]
+            }
+          ]
+        },
+        {
+          "id": "cpu_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "hardware",
+                "outcomes": ["Pass", "Unknown"]
+              },
+              {
+                "stepId": "memory",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "startup",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "No sustained CPU bottleneck was confirmed across hardware, memory, startup, or system event checks.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Check live per-process CPU usage in Internals > Process Explorer during the spike to pinpoint a specific app.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "high_ram_usage",
+      "name": "High RAM Usage",
+      "category": "Performance",
+      "symptom": "Memory stays near 85-100%, apps crash with out-of-memory errors, or switching windows lags.",
+      "description": "Performs a top-25 process RAM breakdown, checks overall memory health, and inspects startup apps loading automatically into RAM.",
+      "prerequisites": [
+        "Standard user works for diagnosis and user-scoped cache cleanup; Windows\\Temp cleanup requires Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "ram_detail",
+          "name": "Top 25 RAM Consumers",
+          "why": "Collect working set, private bytes, and committed memory for the top 25 processes.",
+          "actionId": "diag_ram_analysis",
+          "mode": "Apply",
+          "params": {
+            "TopCount": 25
+          },
+          "skipIf": null
+        },
+        {
+          "id": "memory",
+          "name": "Overall Memory Health",
+          "why": "Check total RAM utilization and confirm whether Windows is under memory pressure.",
+          "actionId": "diag_memory",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "startup",
+          "name": "Startup Items & Auto Services",
+          "why": "Detect background launchers consuming resident RAM immediately after sign-in.",
+          "actionId": "diag_startup",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "ram_critical_pressure",
+          "when": {
+            "any": [
+              {
+                "stepId": "ram_detail",
+                "outcomes": ["Fail"]
+              },
+              {
+                "stepId": "memory",
+                "outcomes": ["Fail"]
+              }
+            ]
+          },
+          "likelyCause": "Critical RAM exhaustion is forcing heavy paging or potential application crashes.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Close or restart the top memory-consuming processes identified in Top 25 RAM Consumers, then clear browser, temp, and app caches.",
+          "proposedActions": [
+            {
+              "actionId": "clean_browsers",
+              "params": {
+                "IncludeCookies": false,
+                "IncludeHistory": false
+              },
+              "rationale": "Clears bloated Chrome, Edge, and Firefox caches without removing cookies or browsing history.",
+              "verifyStepIds": ["ram_detail", "memory"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Removes cached data from Teams, Zoom, Office, VS Code, Gradle, and Dart Pub.",
+              "verifyStepIds": ["ram_detail", "memory"]
+            },
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Deletes stale temporary files to free disk headroom for the Windows pagefile.",
+              "verifyStepIds": ["memory"]
+            }
+          ]
+        },
+        {
+          "id": "ram_elevated_usage",
+          "when": {
+            "any": [
+              {
+                "stepId": "ram_detail",
+                "outcomes": ["Warning"]
+              },
+              {
+                "stepId": "memory",
+                "outcomes": ["Warning"]
+              }
+            ]
+          },
+          "likelyCause": "Memory usage is elevated and leaving limited headroom for active workloads.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Review the top RAM consumers above, close unused browser tabs or heavy apps, and clear stale caches.",
+          "proposedActions": [
+            {
+              "actionId": "clean_browsers",
+              "params": {
+                "IncludeCookies": false,
+                "IncludeHistory": false
+              },
+              "rationale": "Reclaims browser cache footprint while keeping saved cookies and history intact.",
+              "verifyStepIds": ["ram_detail", "memory"]
+            },
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Clears stale app caches that inflate memory-mapped file usage.",
+              "verifyStepIds": ["ram_detail", "memory"]
+            },
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes old temp files to keep pagefile storage healthy.",
+              "verifyStepIds": ["memory"]
+            }
+          ]
+        },
+        {
+          "id": "ram_startup_bloat",
+          "when": {
+            "stepId": "startup",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Too many auto-start apps are pre-loading resident memory at login.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Disable non-essential startup entries in Internals > Autoruns and clear stale app caches.",
+          "proposedActions": [
+            {
+              "actionId": "clean_app_caches",
+              "params": {},
+              "rationale": "Trims cached payloads read by startup apps immediately after sign-in.",
+              "verifyStepIds": ["startup", "ram_detail"]
+            },
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Cleans stale temp files left by auto-updating background launchers.",
+              "verifyStepIds": ["startup"]
+            }
+          ]
+        },
+        {
+          "id": "ram_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "ram_detail",
+                "outcomes": ["Pass", "Unknown"]
+              },
+              {
+                "stepId": "memory",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "startup",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "Overall RAM utilization, top process footprint, and startup counts are within healthy limits.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "Monitor Top 25 RAM Consumers over time if you suspect a slow memory leak in a specific app.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "windows_startup_problem",
+      "name": "Windows Startup Problem",
+      "category": "System",
+      "symptom": "Windows hangs at boot/sign-in, desktop takes minutes to appear, or automatic services fail to start.",
+      "description": "Inspects startup items & automatic services, Windows OS/pending-reboot state, recent System/App error logs, and drive space/SMART health.",
+      "prerequisites": [
+        "Standard user works for diagnosis; SFC, DISM, Windows Update reset, and SMART health require Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "startup",
+          "name": "Startup Items & Auto Services",
+          "why": "Check for excessive login launchers and stopped automatic Windows services.",
+          "actionId": "diag_startup",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "windows",
+          "name": "Windows OS & Reboot State",
+          "why": "Detect pending reboots, stalled updates, long uptime, or activation issues impacting boot.",
+          "actionId": "diag_windows",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "System & Boot Error Logs",
+          "why": "Identify crashes, unexpected shutdowns, or disk errors logged during startup.",
+          "actionId": "diag_events",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "storage",
+          "name": "Disk Space & SMART Health",
+          "why": "Critically low C:\\ space or a degrading drive can stall Windows boot and profile loading.",
+          "actionId": "diag_storage",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "startup_storage_blocker",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Low free disk space or a SMART warning on the OS drive is slowing or blocking Windows startup.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Free space immediately via temp cleanup. If SMART reports a warning, back up data before attempting heavy repairs.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Quickly clears stale %TEMP% and Windows\\Temp files to restore boot headroom.",
+              "verifyStepIds": ["storage", "windows"]
+            }
+          ]
+        },
+        {
+          "id": "startup_pending_or_wu_issue",
+          "when": {
+            "stepId": "windows",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "A pending reboot, stalled Windows Update transaction, or OS servicing fault is interfering with startup.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Reset stalled Windows Update components and verify OS image integrity with DISM and SFC before rebooting.",
+          "proposedActions": [
+            {
+              "actionId": "wu_reset",
+              "params": {},
+              "rationale": "Stops update services and renames SoftwareDistribution and catroot2 cleanly (undoable).",
+              "verifyStepIds": ["windows"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store image required for clean update finalization at boot.",
+              "verifyStepIds": ["windows", "events"]
+            },
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Restores corrupted protected Windows files involved in boot and sign-in.",
+              "verifyStepIds": ["windows", "events"]
+            }
+          ]
+        },
+        {
+          "id": "startup_items_or_services",
+          "when": {
+            "stepId": "startup",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Too many startup applications or failed automatic services are delaying sign-in and desktop initialization.",
+          "confidence": "High",
+          "severity": "warn",
+          "recommendedNextStep": "Disable unneeded entries in Internals > Autoruns, clear stale temp files, and run SFC if system services fail.",
+          "proposedActions": [
+            {
+              "actionId": "clean_temp",
+              "params": {
+                "MinAgeDays": 1
+              },
+              "rationale": "Removes leftover temporary installer/updater files read during startup.",
+              "verifyStepIds": ["startup"]
+            },
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Repairs missing or damaged system binaries needed by automatic services.",
+              "verifyStepIds": ["startup", "events"]
+            }
+          ]
+        },
+        {
+          "id": "startup_system_errors",
+          "when": {
+            "stepId": "events",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Recent System/Application crashes or corruption events indicate damaged Windows files or stuck servicing.",
+          "confidence": "Medium",
+          "severity": "fail",
+          "recommendedNextStep": "Run SFC and DISM to repair core system files, and reset Windows Update if update rollbacks appear in logs.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Scans and repairs corrupted protected Windows startup files.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the underlying Windows component store image.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "wu_reset",
+              "params": {},
+              "rationale": "Clears stalled update queues that trigger repeated boot-time rollbacks.",
+              "verifyStepIds": ["windows", "events"]
+            }
+          ]
+        },
+        {
+          "id": "startup_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "startup",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "windows",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "storage",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "Startup items, OS servicing state, event logs, and drive health show no obvious boot blocker.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "If boot remains slow, inspect Task Manager > Startup impact or test Windows boot in Safe Mode.",
+          "proposedActions": []
+        }
+      ]
+    },
+    {
+      "id": "bsod_crash_investigation",
+      "name": "Blue Screen / Crash Investigation",
+      "category": "Stability",
+      "symptom": "PC experiences Blue Screens (BSOD), unexpected restarts, Kernel-Power 41 events, or recurring stop codes.",
+      "description": "Collects minidump/crash dump evidence, 7-day System error/warning event logs, PnP/GPU driver health, memory pressure, and disk/SMART status.",
+      "prerequisites": [
+        "Standard user works for triage; full Minidump access, driver repair, SFC, DISM, and CHKDSK require Administrator."
+      ],
+      "featured": false,
+      "steps": [
+        {
+          "id": "crash_dumps",
+          "name": "BSOD & Minidump Analysis",
+          "why": "Check C:\\Windows\\Minidump and MEMORY.DMP for recent stop codes, timestamps, and fault indicators.",
+          "actionId": "diag_crash_dumps",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "events",
+          "name": "7-Day System Event Log",
+          "why": "Review System Error and Warning entries across the past 168 hours for BugCheck, WHEA, and driver faults.",
+          "actionId": "diag_events_advanced",
+          "mode": "Apply",
+          "params": {
+            "LogName": "System",
+            "Level": "Error,Warning",
+            "Hours": 168
+          },
+          "skipIf": null
+        },
+        {
+          "id": "drivers",
+          "name": "Display & PnP Drivers",
+          "why": "Detect faulty, disabled, or outdated kernel-mode and graphics drivers commonly linked to BSODs.",
+          "actionId": "diag_drivers",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "memory",
+          "name": "Memory Pressure & Stability",
+          "why": "Surface severe RAM exhaustion or unstable process footprints contributing to crashes.",
+          "actionId": "diag_memory",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        },
+        {
+          "id": "storage",
+          "name": "Disk Space & SMART Health",
+          "why": "Detect failing drives or filesystem errors that trigger INACCESSIBLE_BOOT_DEVICE or I/O crashes.",
+          "actionId": "diag_storage",
+          "mode": "Apply",
+          "params": {},
+          "skipIf": null
+        }
+      ],
+      "rules": [
+        {
+          "id": "bsod_crash_dumps_found",
+          "when": {
+            "stepId": "crash_dumps",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "One or more BSOD minidumps or crash dumps were recorded, pointing to kernel-mode driver faults or corrupted system files.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Review the stop codes in evidence, repair system files with SFC/DISM, and refresh graphics drivers if a display driver is implicated.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Scans and repairs corrupted protected Windows kernel and system binaries.",
+              "verifyStepIds": ["crash_dumps", "events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Repairs the Windows component store before or after running SFC.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "repair_gpu_drivers",
+              "params": {
+                "UseMicrosoftCatalog": true,
+                "UseWindowsUpdate": true
+              },
+              "rationale": "Updates or restores Intel/AMD/NVIDIA display drivers commonly involved in video TDR stop codes.",
+              "verifyStepIds": ["drivers", "crash_dumps"]
+            }
+          ]
+        },
+        {
+          "id": "bsod_driver_fault",
+          "when": {
+            "stepId": "drivers",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "A faulty, generic, disabled, or outdated graphics/PnP driver may be triggering stop errors.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Refresh the display driver using verified offline, Microsoft Update Catalog, or Windows Update sources.",
+          "proposedActions": [
+            {
+              "actionId": "repair_gpu_drivers",
+              "params": {
+                "UseMicrosoftCatalog": true,
+                "UseWindowsUpdate": true
+              },
+              "rationale": "Re-enables display adapters and installs a matching vendor driver.",
+              "verifyStepIds": ["drivers", "events"]
+            }
+          ]
+        },
+        {
+          "id": "bsod_storage_fault",
+          "when": {
+            "stepId": "storage",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Disk corruption, low free space, or a SMART reliability warning may be causing storage-related BSODs.",
+          "confidence": "High",
+          "severity": "fail",
+          "recommendedNextStep": "Back up critical files first if SMART warns of hardware failure, then schedule CHKDSK on next reboot to repair filesystem errors.",
+          "proposedActions": [
+            {
+              "actionId": "chkdsk_schedule",
+              "params": {},
+              "rationale": "Schedules chkdsk C: /f on next reboot to detect and repair NTFS filesystem corruption.",
+              "verifyStepIds": ["storage", "events"]
+            }
+          ]
+        },
+        {
+          "id": "bsod_system_events",
+          "when": {
+            "stepId": "events",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "Repeated System Error/Warning events over the last 7 days suggest OS corruption, power faults, or unstable drivers.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Run SFC and DISM to repair core Windows files and inspect recurring BugCheck/WHEA event IDs.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Repairs damaged protected Windows files linked to recurring System errors.",
+              "verifyStepIds": ["events"]
+            },
+            {
+              "actionId": "dism",
+              "params": {},
+              "rationale": "Restores health of the Windows component store image.",
+              "verifyStepIds": ["events"]
+            }
+          ]
+        },
+        {
+          "id": "bsod_memory_warning",
+          "when": {
+            "stepId": "memory",
+            "outcomes": ["Fail", "Warning"]
+          },
+          "likelyCause": "High memory pressure or unstable RAM behavior may contribute to unexpected crashes.",
+          "confidence": "Medium",
+          "severity": "warn",
+          "recommendedNextStep": "Close heavy workloads, repair system files, and run Windows Memory Diagnostic (mdsched.exe) if hardware RAM faults are suspected.",
+          "proposedActions": [
+            {
+              "actionId": "sfc",
+              "params": {},
+              "rationale": "Verifies Windows system libraries were not corrupted during an abrupt crash.",
+              "verifyStepIds": ["events", "memory"]
+            }
+          ]
+        },
+        {
+          "id": "bsod_healthy",
+          "when": {
+            "all": [
+              {
+                "stepId": "crash_dumps",
+                "outcomes": ["Pass", "Unknown"]
+              },
+              {
+                "stepId": "events",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "drivers",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "memory",
+                "outcomes": ["Pass"]
+              },
+              {
+                "stepId": "storage",
+                "outcomes": ["Pass"]
+              }
+            ]
+          },
+          "likelyCause": "No crash dumps, recurring System errors, driver faults, memory pressure, or disk errors were detected.",
+          "confidence": "High",
+          "severity": "ok",
+          "recommendedNextStep": "If crashes occur intermittently, check BIOS/firmware updates, power supply stability, and run mdsched.exe.",
+          "proposedActions": []
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "baselines": [
+    {
+      "id": "general_lab",
+      "name": "General Lab Computer",
+      "description": "Core browsers, document tools, media playback, archiver, and standard Windows runtimes for general-purpose campus lab PCs.",
+      "version": "1.0.0",
+      "apps": [
+        { "appId": "chrome", "wingetId": "Google.Chrome", "required": true, "pinnedVersion": null },
+        { "appId": "firefox", "wingetId": "Mozilla.Firefox", "required": false, "pinnedVersion": null },
+        { "appId": "sevenzip", "wingetId": "7zip.7zip", "required": true, "pinnedVersion": null },
+        { "appId": "vlc", "wingetId": "VideoLAN.VLC", "required": true, "pinnedVersion": null },
+        { "appId": "sumatra", "wingetId": "SumatraPDF.SumatraPDF", "required": true, "pinnedVersion": null },
+        { "appId": "notepadpp", "wingetId": "Notepad++.Notepad++", "required": false, "pinnedVersion": null },
+        { "appId": "everything", "wingetId": "voidtools.Everything", "required": false, "pinnedVersion": null },
+        { "appId": "vcredist", "wingetId": "Microsoft.VCRedist.2015+.x64", "required": true, "pinnedVersion": null },
+        { "appId": "dotnet_desktop8", "wingetId": "Microsoft.DotNet.DesktopRuntime.8", "required": true, "pinnedVersion": null }
+      ]
+    },
+    {
+      "id": "ai_lab",
+      "name": "AI Lab Computer",
+      "description": "Data science, Python/Conda, R/RStudio, GPU/CUDA stack, local LLM runtimes, and core development tools for AI labs.",
+      "version": "1.0.0",
+      "apps": [
+        { "appId": "python312", "wingetId": "Python.Python.3.12", "required": true, "pinnedVersion": null },
+        { "appId": "miniconda", "wingetId": "Anaconda.Miniconda3", "required": true, "pinnedVersion": null },
+        { "appId": "git", "wingetId": "Git.Git", "required": true, "pinnedVersion": null },
+        { "appId": "vscode", "wingetId": "Microsoft.VisualStudioCode", "required": true, "pinnedVersion": null },
+        { "appId": "r_base", "wingetId": "RProject.R", "required": false, "pinnedVersion": null },
+        { "appId": "rstudio", "wingetId": "Posit.RStudio", "required": false, "pinnedVersion": null },
+        { "appId": "ollama", "wingetId": "Ollama.Ollama", "required": false, "pinnedVersion": null },
+        { "appId": "lmstudio", "wingetId": "ElementLabs.LMStudio", "required": false, "pinnedVersion": null },
+        { "appId": "nvidia_driver", "wingetId": null, "required": false, "pinnedVersion": null },
+        { "appId": "cuda", "wingetId": "Nvidia.CUDA", "required": false, "pinnedVersion": null },
+        { "appId": "chrome", "wingetId": "Google.Chrome", "required": true, "pinnedVersion": null },
+        { "appId": "sevenzip", "wingetId": "7zip.7zip", "required": true, "pinnedVersion": null },
+        { "appId": "vcredist", "wingetId": "Microsoft.VCRedist.2015+.x64", "required": true, "pinnedVersion": null },
+        { "appId": "dotnet_desktop8", "wingetId": "Microsoft.DotNet.DesktopRuntime.8", "required": true, "pinnedVersion": null }
+      ]
+    },
+    {
+      "id": "programming_lab",
+      "name": "Programming Lab Computer",
+      "description": "Compilers, runtimes, Git, editors/IDEs, Node.js, WSL2, container tools, and API utilities for software engineering labs.",
+      "version": "1.0.0",
+      "apps": [
+        { "appId": "git", "wingetId": "Git.Git", "required": true, "pinnedVersion": null },
+        { "appId": "vscode", "wingetId": "Microsoft.VisualStudioCode", "required": true, "pinnedVersion": null },
+        { "appId": "python312", "wingetId": "Python.Python.3.12", "required": true, "pinnedVersion": null },
+        { "appId": "nodejs", "wingetId": "OpenJS.NodeJS.LTS", "required": true, "pinnedVersion": null },
+        { "appId": "pycharm_ce", "wingetId": "JetBrains.PyCharm.Community", "required": false, "pinnedVersion": null },
+        { "appId": "github_desktop", "wingetId": "GitHub.GitHubDesktop", "required": false, "pinnedVersion": null },
+        { "appId": "wsl2", "wingetId": "Microsoft.WSL", "required": false, "pinnedVersion": null },
+        { "appId": "docker", "wingetId": "Docker.DockerDesktop", "required": false, "pinnedVersion": null },
+        { "appId": "postman", "wingetId": "Postman.Postman", "required": false, "pinnedVersion": null },
+        { "appId": "notepadpp", "wingetId": "Notepad++.Notepad++", "required": true, "pinnedVersion": null },
+        { "appId": "sevenzip", "wingetId": "7zip.7zip", "required": true, "pinnedVersion": null },
+        { "appId": "chrome", "wingetId": "Google.Chrome", "required": true, "pinnedVersion": null },
+        { "appId": "vcredist", "wingetId": "Microsoft.VCRedist.2015+.x64", "required": true, "pinnedVersion": null },
+        { "appId": "dotnet_desktop8", "wingetId": "Microsoft.DotNet.DesktopRuntime.8", "required": true, "pinnedVersion": null }
+      ]
+    },
+    {
+      "id": "staff_pc",
+      "name": "Staff Computer",
+      "description": "Reliable office productivity baseline with web browsers, PDF viewing, archiver, media player, and required Windows runtimes.",
+      "version": "1.0.0",
+      "apps": [
+        { "appId": "chrome", "wingetId": "Google.Chrome", "required": true, "pinnedVersion": null },
+        { "appId": "firefox", "wingetId": "Mozilla.Firefox", "required": false, "pinnedVersion": null },
+        { "appId": "acrobat", "wingetId": "Adobe.Acrobat.Reader.64-bit", "required": true, "pinnedVersion": null },
+        { "appId": "sumatra", "wingetId": "SumatraPDF.SumatraPDF", "required": false, "pinnedVersion": null },
+        { "appId": "sevenzip", "wingetId": "7zip.7zip", "required": true, "pinnedVersion": null },
+        { "appId": "vlc", "wingetId": "VideoLAN.VLC", "required": true, "pinnedVersion": null },
+        { "appId": "everything", "wingetId": "voidtools.Everything", "required": false, "pinnedVersion": null },
+        { "appId": "vcredist", "wingetId": "Microsoft.VCRedist.2015+.x64", "required": true, "pinnedVersion": null },
+        { "appId": "dotnet_desktop8", "wingetId": "Microsoft.DotNet.DesktopRuntime.8", "required": true, "pinnedVersion": null }
+      ]
+    },
+    {
+      "id": "it_tech_workstation",
+      "name": "IT Technician Workstation",
+      "description": "Diagnostics, hardware monitoring, disk inspection, scripting, and troubleshooting utilities for campus IT technicians.",
+      "version": "1.0.0",
+      "apps": [
+        { "appId": "sysinternals", "wingetId": "Microsoft.Sysinternals.Suite", "required": true, "pinnedVersion": null },
+        { "appId": "hwinfo", "wingetId": "REALiX.HWiNFO", "required": true, "pinnedVersion": null },
+        { "appId": "crystaldiskinfo", "wingetId": "CrystalDewWorld.CrystalDiskInfo", "required": true, "pinnedVersion": null },
+        { "appId": "windirstat", "wingetId": "WinDirStat.WinDirStat", "required": true, "pinnedVersion": null },
+        { "appId": "everything", "wingetId": "voidtools.Everything", "required": true, "pinnedVersion": null },
+        { "appId": "sevenzip", "wingetId": "7zip.7zip", "required": true, "pinnedVersion": null },
+        { "appId": "notepadpp", "wingetId": "Notepad++.Notepad++", "required": true, "pinnedVersion": null },
+        { "appId": "git", "wingetId": "Git.Git", "required": true, "pinnedVersion": null },
+        { "appId": "vscode", "wingetId": "Microsoft.VisualStudioCode", "required": true, "pinnedVersion": null },
+        { "appId": "python312", "wingetId": "Python.Python.3.12", "required": false, "pinnedVersion": null },
+        { "appId": "chrome", "wingetId": "Google.Chrome", "required": true, "pinnedVersion": null },
+        { "appId": "firefox", "wingetId": "Mozilla.Firefox", "required": false, "pinnedVersion": null },
+        { "appId": "sumatra", "wingetId": "SumatraPDF.SumatraPDF", "required": false, "pinnedVersion": null },
+        { "appId": "vcredist", "wingetId": "Microsoft.VCRedist.2015+.x64", "required": true, "pinnedVersion": null },
+        { "appId": "dotnet_desktop8", "wingetId": "Microsoft.DotNet.DesktopRuntime.8", "required": true, "pinnedVersion": null }
+      ]
+    }
+  ]
+}

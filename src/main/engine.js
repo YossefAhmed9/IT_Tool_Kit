@@ -17,6 +17,14 @@ const {
 } = require('./engine/security-utils');
 const { NetworkEngine } = require('./engine/network-engine');
 const { TroubleshootEngine } = require('./engine/troubleshoot-engine');
+const { PackageEngine } = require('./engine/package-engine');
+const { HardwareEngine } = require('./engine/hardware-engine');
+const { ProvisioningEngine } = require('./engine/provisioning-engine');
+const { AssetEngine } = require('./engine/asset-engine');
+const { WinPeEngine } = require('./engine/winpe-engine');
+const { FleetEngine } = require('./engine/fleet-engine');
+const { IntegrationsEngine } = require('./engine/integrations-engine');
+const { computeHealthScoreV2 } = require('./engine/health-score-v2');
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
@@ -60,6 +68,10 @@ const VALID_ACTION_CATEGORIES = new Set([
   'fleet',
   'internals',
   'storage',
+  'packages',
+  'hardware',
+  'provisioning',
+  'recovery',
 ]);
 
 const VALID_ACTION_RISKS = new Set(['safe', 'caution', 'destructive']);
@@ -404,6 +416,13 @@ class ToolkitEngine extends EventEmitter {
     this.activeProcesses = new Map();
     this.network = new NetworkEngine(this);
     this.troubleshoot = new TroubleshootEngine(this);
+    this.packages = new PackageEngine(this);
+    this.hardware = new HardwareEngine(this);
+    this.provisioning = new ProvisioningEngine(this);
+    this.assets = new AssetEngine(this);
+    this.winpe = new WinPeEngine(this);
+    this.fleet = new FleetEngine(this);
+    this.integrations = new IntegrationsEngine(this);
     this.actionsTaken = [];
     this.lastIdentity = {};
     this.lastMetrics = {};
@@ -1014,6 +1033,16 @@ class ToolkitEngine extends EventEmitter {
       }
     }
 
+    const hasBoolArg = (action.params || []).some((p) => p && p.type === 'boolean' && p.boolArg === true);
+    const splatParams = hasBoolArg ? {} : null;
+    if (splatParams) {
+      for (let i = 0; i < args.length; i += 2) {
+        if (typeof args[i] === 'string' && args[i].startsWith('-') && i + 1 < args.length) {
+          splatParams[args[i].slice(1)] = args[i + 1];
+        }
+      }
+    }
+
     // Pass any declared action parameters supplied by caller (or non-empty defaults)
     for (const pDef of action.params || []) {
       const hasCallerVal = Object.prototype.hasOwnProperty.call(safeParams, pDef.name);
@@ -1021,20 +1050,35 @@ class ToolkitEngine extends EventEmitter {
       if (pDef.type === 'boolean' && pDef.switch) {
         if (val === true && !args.includes(`-${pDef.name}`)) {
           args.push(`-${pDef.name}`);
+          if (splatParams) splatParams[pDef.name] = true;
+        }
+        continue;
+      }
+      if (pDef.type === 'boolean' && pDef.boolArg) {
+        if (typeof val === 'boolean') {
+          if (!args.includes(`-${pDef.name}`)) {
+            args.push(`-${pDef.name}`, val ? '1' : '0');
+          }
+          if (splatParams) splatParams[pDef.name] = val;
         }
         continue;
       }
       if (val !== '' && val !== undefined && val !== null) {
         const already = args.includes(`-${pDef.name}`);
-        if (!already) args.push(`-${pDef.name}`, String(val));
+        if (!already) {
+          args.push(`-${pDef.name}`, String(val));
+          if (splatParams) splatParams[pDef.name] = val;
+        }
       }
     }
 
     const credentials = (safeParams._credentials && typeof safeParams._credentials === 'object') ? safeParams._credentials : null;
     const scriptOptions = {};
     if (runId) scriptOptions.runId = runId;
+    if (splatParams) scriptOptions.splatParams = splatParams;
     if (mode === 'Apply' && credentials && credentials.username && credentials.password) {
       args.push('-ReadCredentialsFromStdin');
+      if (splatParams) splatParams.ReadCredentialsFromStdin = true;
       scriptOptions.stdin = JSON.stringify({
         username: String(credentials.username),
         password: String(credentials.password),
@@ -1224,10 +1268,28 @@ class ToolkitEngine extends EventEmitter {
         }, { durationMs: 0 }));
       }
 
-      const psArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fullPath, ...args];
+      const hasSplat = Boolean(options && options.splatParams && typeof options.splatParams === 'object' && !Array.isArray(options.splatParams));
+      const psArgs = hasSplat
+        ? [
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-Command',
+            "& { $ErrorActionPreference='Stop'; $s=$env:ITTOOLKIT_SCRIPT; $j=$env:ITTOOLKIT_ARGS; Remove-Item Env:ITTOOLKIT_SCRIPT,Env:ITTOOLKIT_ARGS -ErrorAction SilentlyContinue; $ht=@{}; if($j){ $o=$j|ConvertFrom-Json; foreach($p in $o.PSObject.Properties){ $ht[$p.Name]=$p.Value } }; & $s @ht }",
+          ]
+        : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fullPath, ...args];
+      const spawnOpts = { windowsHide: true };
+      if (hasSplat) {
+        spawnOpts.env = {
+          ...process.env,
+          ITTOOLKIT_SCRIPT: fullPath,
+          ITTOOLKIT_ARGS: JSON.stringify(options.splatParams),
+        };
+      }
       let child;
       try {
-        child = spawn(this.powerShellPath, psArgs, { windowsHide: true });
+        child = spawn(this.powerShellPath, psArgs, spawnOpts);
       } catch (err) {
         const errMsg = redactSensitiveText(err && err.message ? err.message : String(err));
         this.log('ERROR', 'ScriptRunner', `${relativeScriptPath} spawn failed: ${errMsg}`);
@@ -2167,6 +2229,7 @@ module.exports = {
   VALID_ACTION_RISKS,
   validateActionsManifest,
   computeHealthScore,
+  computeHealthScoreV2,
   computeCleanupUiState,
   matchCatalogApp,
   escapeHtml,

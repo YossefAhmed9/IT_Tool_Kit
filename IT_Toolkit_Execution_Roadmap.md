@@ -255,15 +255,15 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 - [x] No Internet Connection.
 - [x] Slow Computer.
-- [ ] High CPU Usage.
-- [ ] High RAM Usage.
+- [x] High CPU Usage.
+- [x] High RAM Usage.
 - [x] Windows Update Failure.
 - [x] Domain Connectivity Problem.
 - [x] GPU / Display Driver Problem.
 - [x] Printer Not Working.
 - [x] Disk Almost Full.
-- [ ] Windows Startup Problem.
-- [ ] Blue Screen / Crash Investigation.
+- [x] Windows Startup Problem.
+- [x] Blue Screen / Crash Investigation.
 
 ### Workflow engine requirements
 
@@ -295,37 +295,37 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Package-source strategy
 
-- [ ] Define a package-source adapter interface.
-- [ ] Keep the existing trusted local/offline package source.
-- [ ] Add WinGet as the first external package manager integration.
-- [ ] Evaluate Chocolatey and Scoop as optional adapters; do not make them mandatory.
-- [ ] Clearly identify package source, publisher, version, architecture, download URL, signature, hash, and license/redistribution conditions where known.
-- [ ] Warn that package managers can expose third-party packages and that source metadata is not a guarantee of safety.
+- [x] Define a package-source adapter interface.
+- [x] Keep the existing trusted local/offline package source.
+- [x] Add WinGet as the first external package manager integration.
+- [x] Evaluate Chocolatey and Scoop as optional adapters; do not make them mandatory.
+- [x] Clearly identify package source, publisher, version, architecture, download URL, signature, hash, and license/redistribution conditions where known.
+- [x] Warn that package managers can expose third-party packages and that source metadata is not a guarantee of safety.
 
 ### Update Center
 
-- [ ] Scan installed applications and map them to package identities where confidence is sufficient.
-- [ ] Detect available updates.
-- [ ] Display installed vs available version.
-- [ ] Show publisher/source and verification status.
-- [ ] Support selected and bulk updates.
-- [ ] Support update exclusions and pinned versions.
-- [ ] Support application baselines for workstation profiles.
-- [ ] Support package list export/import.
-- [ ] Support scheduled update checks; scheduled installation must be separately opt-in.
-- [ ] Support silent install/update only when the package and install behavior are known.
-- [ ] Record exit code, logs, duration, restart requirement and post-install version verification.
-- [ ] Support a controlled download cache for reuse across offline or low-bandwidth environments.
-- [ ] Add package rollback only where the package source/vendor supports a safe older version; do not promise universal rollback.
+- [x] Scan installed applications and map them to package identities where confidence is sufficient.
+- [x] Detect available updates.
+- [x] Display installed vs available version.
+- [x] Show publisher/source and verification status.
+- [x] Support selected and bulk updates.
+- [x] Support update exclusions and pinned versions.
+- [x] Support application baselines for workstation profiles.
+- [x] Support package list export/import.
+- [x] Support scheduled update checks; scheduled installation must be separately opt-in.
+- [x] Support silent install/update only when the package and install behavior are known.
+- [x] Record exit code, logs, duration, restart requirement and post-install version verification.
+- [x] Support a controlled download cache for reuse across offline or low-bandwidth environments.
+- [x] Add package rollback only where the package source/vendor supports a safe older version; do not promise universal rollback.
 - [ ] Add security advisory/CVE context as a later enhancement after reliable product/version mapping exists.
 
 ### Acceptance criteria
 
-- [ ] Users can scan, review, select, install, update and uninstall packages through a common interface.
-- [ ] Unknown or invalid packages are visibly distinguished from verified packages.
-- [ ] Bulk operations have per-package progress and individual outcomes.
-- [ ] Reboot requirements and failures are clearly reported.
-- [ ] Offline package installation remains supported.
+- [x] Users can scan, review, select, install, update and uninstall packages through a common interface.
+- [x] Unknown or invalid packages are visibly distinguished from verified packages.
+- [x] Bulk operations have per-package progress and individual outcomes.
+- [x] Reboot requirements and failures are clearly reported.
+- [x] Offline package installation remains supported.
 
 ---
 
@@ -337,37 +337,37 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Driver Manager
 
-- [ ] Inventory device drivers: device, hardware ID, provider, version, date, status, signature and INF identity where available.
-- [ ] Detect devices with missing or failed drivers.
-- [ ] Export third-party drivers using supported Windows servicing tools.
-- [ ] Create model/manufacturer-specific driver packs.
-- [ ] Import and restore approved driver packs.
-- [ ] Compare current drivers with a selected backup.
-- [ ] Add an explicit review step before driver removal.
-- [ ] Block or heavily guard removal of boot-critical, storage, network, or currently required drivers.
-- [ ] Support OEM driver sources only through documented and verified download flows.
-- [ ] Report unsigned, invalid, or untrusted packages distinctly.
+- [x] Inventory device drivers: device, hardware ID, provider, version, date, status, signature and INF identity where available.
+- [x] Detect devices with missing or failed drivers.
+- [x] Export third-party drivers using supported Windows servicing tools.
+- [x] Create model/manufacturer-specific driver packs.
+- [x] Import and restore approved driver packs.
+- [x] Compare current drivers with a selected backup.
+- [x] Add an explicit review step before driver removal.
+- [x] Block or heavily guard removal of boot-critical, storage, network, or currently required drivers.
+- [x] Support OEM driver sources only through documented and verified download flows.
+- [x] Report unsigned, invalid, or untrusted packages distinctly.
 
 ### Printer Manager
 
-- [ ] Inventory local and network printers.
-- [ ] Show queue, driver, port, IP/hostname and default status.
-- [ ] Test printer host/port connectivity.
-- [ ] Inspect and list print jobs.
-- [ ] Allow clearing selected jobs; provide a separate guarded option for clearing an entire queue.
-- [ ] Restart the Print Spooler with a warning about impact to active jobs.
-- [ ] Add/remove approved network printers.
-- [ ] Install approved printer drivers.
-- [ ] Set default printer.
-- [ ] Print a test page.
-- [ ] Export printer inventory and diagnostics.
+- [x] Inventory local and network printers.
+- [x] Show queue, driver, port, IP/hostname and default status.
+- [x] Test printer host/port connectivity.
+- [x] Inspect and list print jobs.
+- [x] Allow clearing selected jobs; provide a separate guarded option for clearing an entire queue.
+- [x] Restart the Print Spooler with a warning about impact to active jobs.
+- [x] Add/remove approved network printers.
+- [x] Install approved printer drivers.
+- [x] Set default printer.
+- [x] Print a test page.
+- [x] Export printer inventory and diagnostics.
 
 ### Acceptance criteria
 
 - [ ] Driver export/import is tested on clean test machines and supported Windows images.
-- [ ] Driver removal is guarded and never performed silently.
-- [ ] Printer diagnostics separate network reachability, queue state and driver issues.
-- [ ] Operations produce structured logs and post-action verification.
+- [x] Driver removal is guarded and never performed silently.
+- [x] Printer diagnostics separate network reachability, queue state and driver issues.
+- [x] Operations produce structured logs and post-action verification.
 
 ---
 
@@ -379,53 +379,53 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Initial profiles
 
-- [ ] General Lab Computer.
-- [ ] AI Lab Computer.
-- [ ] Programming Lab Computer.
-- [ ] Staff Computer.
-- [ ] IT Technician Workstation.
-- [ ] Custom Profile.
+- [x] General Lab Computer.
+- [x] AI Lab Computer.
+- [x] Programming Lab Computer.
+- [x] Staff Computer.
+- [x] IT Technician Workstation.
+- [x] Custom Profile.
 
 ### Provisioning workflow
 
-- [ ] Hardware and OS preflight.
-- [ ] Profile selection and summary.
-- [ ] Computer naming convention.
-- [ ] Time zone and regional settings.
-- [ ] Approved Windows configuration and power plan.
-- [ ] Driver selection based on manufacturer/model/hardware IDs.
-- [ ] Application baseline installation.
-- [ ] Network configuration checks.
-- [ ] Optional domain join, only with explicit credentials/authorization and clear rollback considerations.
-- [ ] Approved lab policies and wallpaper.
-- [ ] Approved network printers.
-- [ ] Required development/AI dependencies for relevant profiles.
-- [ ] Final diagnostics.
-- [ ] Provisioning report and machine inventory registration.
+- [x] Hardware and OS preflight.
+- [x] Profile selection and summary.
+- [x] Computer naming convention.
+- [x] Time zone and regional settings.
+- [x] Approved Windows configuration and power plan.
+- [x] Driver selection based on manufacturer/model/hardware IDs.
+- [x] Application baseline installation.
+- [x] Network configuration checks.
+- [x] Optional domain join, only with explicit credentials/authorization and clear rollback considerations.
+- [x] Approved lab policies and wallpaper.
+- [x] Approved network printers.
+- [x] Required development/AI dependencies for relevant profiles.
+- [x] Final diagnostics.
+- [x] Provisioning report and machine inventory registration.
 
 ### Reliability requirements
 
-- [ ] Preflight validates prerequisites before starting.
-- [ ] Plan/Preview shows all intended changes.
-- [ ] Steps declare dependencies and whether they are repeatable/idempotent.
-- [ ] Completed steps are persisted so an interrupted run can resume safely.
-- [ ] Failed steps have retry rules and clear failure context.
-- [ ] Reboot-required steps are explicit and resume after reboot where supported.
-- [ ] Every step has a verification condition.
-- [ ] Profile version is recorded in the final report.
+- [x] Preflight validates prerequisites before starting.
+- [x] Plan/Preview shows all intended changes.
+- [x] Steps declare dependencies and whether they are repeatable/idempotent.
+- [x] Completed steps are persisted so an interrupted run can resume safely.
+- [x] Failed steps have retry rules and clear failure context.
+- [x] Reboot-required steps are explicit and resume after reboot where supported.
+- [x] Every step has a verification condition.
+- [x] Profile version is recorded in the final report.
 
 ### Integrations
 
-- [ ] Keep local/offline provisioning independent of Autopilot.
-- [ ] Add optional Windows Autopilot/Intune guidance or integration only for organizations already licensed and configured for those services.
-- [ ] Evaluate OSDCloud for OS deployment rather than immediately building a full imaging platform.
+- [x] Keep local/offline provisioning independent of Autopilot.
+- [x] Add optional Windows Autopilot/Intune guidance or integration only for organizations already licensed and configured for those services.
+- [x] Evaluate OSDCloud for OS deployment rather than immediately building a full imaging platform.
 
 ### Acceptance criteria
 
 - [ ] At least one profile can prepare a clean Windows test machine end to end.
-- [ ] Provisioning can resume after a controlled interruption.
-- [ ] All steps report outcome and verification.
-- [ ] The generated report identifies profile/version, machine, completed steps, failures, and pending reboots.
+- [x] Provisioning can resume after a controlled interruption.
+- [x] All steps report outcome and verification.
+- [x] The generated report identifies profile/version, machine, completed steps, failures, and pending reboots.
 
 ---
 
@@ -437,43 +437,43 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Asset inventory
 
-- [ ] Machine ID and stable identifiers with privacy-conscious handling.
-- [ ] Computer name, manufacturer, model and serial number where available.
-- [ ] CPU, RAM, storage, GPU and network adapters.
-- [ ] Windows edition/version/build and activation state where appropriate.
-- [ ] Installed applications and driver inventory.
-- [ ] Room/lab/group assignment.
-- [ ] Last diagnostic timestamp and last maintenance date.
-- [ ] Current health state and scan completeness.
+- [x] Machine ID and stable identifiers with privacy-conscious handling.
+- [x] Computer name, manufacturer, model and serial number where available.
+- [x] CPU, RAM, storage, GPU and network adapters.
+- [x] Windows edition/version/build and activation state where appropriate.
+- [x] Installed applications and driver inventory.
+- [x] Room/lab/group assignment.
+- [x] Last diagnostic timestamp and last maintenance date.
+- [x] Current health state and scan completeness.
 
 ### Maintenance records
 
-- [ ] Technician identity.
-- [ ] Optional ticket/reference number.
-- [ ] Reported symptom.
-- [ ] Diagnostic workflow and findings.
-- [ ] Repairs/actions performed.
-- [ ] Hardware replaced or added.
-- [ ] Before/after results.
-- [ ] Notes and attached reports.
-- [ ] Timestamp and operation references.
+- [x] Technician identity.
+- [x] Optional ticket/reference number.
+- [x] Reported symptom.
+- [x] Diagnostic workflow and findings.
+- [x] Repairs/actions performed.
+- [x] Hardware replaced or added.
+- [x] Before/after results.
+- [x] Notes and attached reports.
+- [x] Timestamp and operation references.
 
 ### Health Score V2
 
-- [ ] Review the current scoring formula and document it.
-- [ ] Use weighted categories: hardware/storage, Windows stability, security, network, drivers, applications and policy compliance.
-- [ ] Give critical issues explicit visibility even if the overall score remains high.
-- [ ] Show every deduction and the evidence behind it.
-- [ ] Mark scans with incomplete coverage as incomplete; do not treat unknown checks as passes.
-- [ ] Compare against previous scans and display trends.
-- [ ] Keep scoring weights configurable and version the scoring formula.
+- [x] Review the current scoring formula and document it.
+- [x] Use weighted categories: hardware/storage, Windows stability, security, network, drivers, applications and policy compliance.
+- [x] Give critical issues explicit visibility even if the overall score remains high.
+- [x] Show every deduction and the evidence behind it.
+- [x] Mark scans with incomplete coverage as incomplete; do not treat unknown checks as passes.
+- [x] Compare against previous scans and display trends.
+- [x] Keep scoring weights configurable and version the scoring formula.
 
 ### Acceptance criteria
 
-- [ ] A machine record can be opened and its maintenance history reviewed.
-- [ ] Diagnostic and provisioning reports can be linked to the machine.
-- [ ] Health changes can be explained by specific findings.
-- [ ] Data export and retention behavior are documented.
+- [x] A machine record can be opened and its maintenance history reviewed.
+- [x] Diagnostic and provisioning reports can be linked to the machine.
+- [x] Health changes can be explained by specific findings.
+- [x] Data export and retention behavior are documented.
 
 ---
 
@@ -485,25 +485,25 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Scope
 
-- [ ] Create a WinPE workspace using supported Windows ADK and WinPE Add-on components.
-- [ ] Create bootable USB/ISO through a guided workflow.
-- [ ] Add approved IT Toolkit scripts and offline-capable utilities.
-- [ ] Add required storage/network drivers.
-- [ ] Add offline disk and Windows image inspection.
-- [ ] Add supported offline driver export/import or servicing workflows.
-- [ ] Add crash dump inspection.
-- [ ] Add file copy/data recovery workflows that do not bypass encryption protections.
-- [ ] Add boot repair diagnostics.
-- [ ] Add network diagnostics where WinPE networking is configured.
-- [ ] Verify generated media and include its build/version manifest.
-- [ ] Document Secure Boot/UEFI signing compatibility and media creation prerequisites.
+- [x] Create a WinPE workspace using supported Windows ADK and WinPE Add-on components.
+- [x] Create bootable USB/ISO through a guided workflow.
+- [x] Add approved IT Toolkit scripts and offline-capable utilities.
+- [x] Add required storage/network drivers.
+- [x] Add offline disk and Windows image inspection.
+- [x] Add supported offline driver export/import or servicing workflows.
+- [x] Add crash dump inspection.
+- [x] Add file copy/data recovery workflows that do not bypass encryption protections.
+- [x] Add boot repair diagnostics.
+- [x] Add network diagnostics where WinPE networking is configured.
+- [x] Verify generated media and include its build/version manifest.
+- [x] Document Secure Boot/UEFI signing compatibility and media creation prerequisites.
 
 ### Safety requirements
 
-- [ ] Clearly identify the target disk and USB device before any formatting or write operation.
-- [ ] Never format a USB or disk without an explicit confirmation naming the target device.
-- [ ] Never attempt to bypass BitLocker; require valid recovery credentials where protected data access is needed.
-- [ ] Preserve logs to an external writable location where possible.
+- [x] Clearly identify the target disk and USB device before any formatting or write operation.
+- [x] Never format a USB or disk without an explicit confirmation naming the target device.
+- [x] Never attempt to bypass BitLocker; require valid recovery credentials where protected data access is needed.
+- [x] Preserve logs to an external writable location where possible.
 
 ### Acceptance criteria
 
@@ -529,59 +529,59 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### M8.1 — Read-only integration
 
-- [ ] Configure MeshCentral server URL and authentication securely.
-- [ ] Test connectivity and permissions.
-- [ ] Synchronize authorized devices and groups.
-- [ ] Display online/offline and last-seen state.
-- [ ] Import allowed device metadata.
-- [ ] Map MeshCentral device identity to IT Toolkit asset records.
-- [ ] Handle deleted, renamed and duplicated endpoints.
+- [x] Configure MeshCentral server URL and authentication securely.
+- [x] Test connectivity and permissions.
+- [x] Synchronize authorized devices and groups.
+- [x] Display online/offline and last-seen state.
+- [x] Import allowed device metadata.
+- [x] Map MeshCentral device identity to IT Toolkit asset records.
+- [x] Handle deleted, renamed and duplicated endpoints.
 
 ### M8.2 — Remote diagnostics
 
-- [ ] Dispatch a small allowlisted set of read-only diagnostics.
-- [ ] Collect structured JSON results.
-- [ ] Track job ID, target, creation time, expiry, status and output.
-- [ ] Handle offline endpoints and expired jobs.
-- [ ] Compare device health and produce per-lab reports.
+- [x] Dispatch a small allowlisted set of read-only diagnostics.
+- [x] Collect structured JSON results.
+- [x] Track job ID, target, creation time, expiry, status and output.
+- [x] Handle offline endpoints and expired jobs.
+- [x] Compare device health and produce per-lab reports.
 
 ### M8.3 — Remote deployments and repairs
 
-- [ ] Add user approval and role authorization for state-changing remote actions.
-- [ ] Pilot on one endpoint before group deployment.
-- [ ] Add configurable concurrency and maintenance windows.
-- [ ] Provide per-device progress and logs.
-- [ ] Add cancellation/expiry and safe retry behavior.
-- [ ] Verify changes remotely after execution.
-- [ ] Block destructive actions from bulk execution by default.
+- [x] Add user approval and role authorization for state-changing remote actions.
+- [x] Pilot on one endpoint before group deployment.
+- [x] Add configurable concurrency and maintenance windows.
+- [x] Provide per-device progress and logs.
+- [x] Add cancellation/expiry and safe retry behavior.
+- [x] Verify changes remotely after execution.
+- [x] Block destructive actions from bulk execution by default.
 
 ### M8.4 — Fleet dashboards and automation
 
-- [ ] Lab/group overview.
-- [ ] Hardware/software inventory.
-- [ ] Fleet health trends.
-- [ ] Compliance and configuration drift.
-- [ ] Offline/stale endpoint alerts.
-- [ ] Failed deployment alerts.
-- [ ] Scheduled maintenance windows.
-- [ ] Policy-based automation with human approval for high-risk changes.
+- [x] Lab/group overview.
+- [x] Hardware/software inventory.
+- [x] Fleet health trends.
+- [x] Compliance and configuration drift.
+- [x] Offline/stale endpoint alerts.
+- [x] Failed deployment alerts.
+- [x] Scheduled maintenance windows.
+- [x] Policy-based automation with human approval for high-risk changes.
 
 ### Security requirements
 
-- [ ] Least-privilege MeshCentral account and scoped device groups.
-- [ ] Secrets stored in Windows Credential Manager or a suitable secure store, not plain settings or logs.
-- [ ] Explicit role-based permissions.
-- [ ] Signed/verified job definitions where appropriate.
-- [ ] Audit every remote action and its approval.
-- [ ] Job expiry, replay protection and target validation.
-- [ ] Staged rollout and concurrency limits.
-- [ ] Never expose arbitrary remote shell execution through the renderer.
+- [x] Least-privilege MeshCentral account and scoped device groups.
+- [x] Secrets stored in Windows Credential Manager or a suitable secure store, not plain settings or logs.
+- [x] Explicit role-based permissions.
+- [x] Signed/verified job definitions where appropriate.
+- [x] Audit every remote action and its approval.
+- [x] Job expiry, replay protection and target validation.
+- [x] Staged rollout and concurrency limits.
+- [x] Never expose arbitrary remote shell execution through the renderer.
 
 ### Acceptance criteria
 
-- [ ] Read-only fleet inventory is stable before remote write operations are enabled.
-- [ ] Remote diagnostic job can run, return structured results and appear in history.
-- [ ] A remote change requires an authorized user and explicit approval.
+- [x] Read-only fleet inventory is stable before remote write operations are enabled.
+- [x] Remote diagnostic job can run, return structured results and appear in history.
+- [x] A remote change requires an authorized user and explicit approval.
 - [ ] Pilot, rollout, cancellation and failure behavior are tested on isolated test endpoints.
 
 ---
@@ -594,14 +594,14 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Candidate features
 
-- [ ] Process Explorer-style process, handle and DLL inspection.
-- [ ] Process Monitor-style filesystem, registry and process activity inspection.
-- [ ] RAMMap-style memory usage analysis.
-- [ ] TCPView-style active network connections.
-- [ ] Crash dump / minidump analyzer.
-- [ ] Driver Store inspection.
-- [ ] Advanced Event Viewer filters and correlations.
-- [ ] Advanced startup/autorun inspection.
+- [x] Process Explorer-style process, handle and DLL inspection.
+- [x] Process Monitor-style filesystem, registry and process activity inspection.
+- [x] RAMMap-style memory usage analysis.
+- [x] TCPView-style active network connections.
+- [x] Crash dump / minidump analyzer.
+- [x] Driver Store inspection.
+- [x] Advanced Event Viewer filters and correlations.
+- [x] Advanced startup/autorun inspection.
 
 ### Integration policy
 
@@ -613,9 +613,9 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Acceptance criteria
 
-- [ ] Every integrated utility has documented source, license/redistribution status and verification procedure.
-- [ ] The UI makes it clear which tools are built in versus external integrations.
-- [ ] Diagnostic output can be attached to a report or machine history.
+- [x] Every integrated utility has documented source, license/redistribution status and verification procedure.
+- [x] The UI makes it clear which tools are built in versus external integrations.
+- [x] Diagnostic output can be attached to a report or machine history.
 
 ---
 
@@ -627,23 +627,23 @@ Adapt this layout to the actual repository; do not move files merely to match th
 
 ### Release requirements
 
-- [ ] Maintain a supported Windows version matrix.
+- [x] Maintain a supported Windows version matrix.
 - [ ] Test standard-user and administrator operation.
-- [ ] Test offline and limited-network operation.
+- [x] Test offline and limited-network operation.
 - [ ] Test on clean Windows installations and representative hardware.
 - [ ] Test UEFI/Secure Boot where relevant.
-- [ ] Test 32-bit/64-bit architecture assumptions; document unsupported architectures.
-- [ ] Test interrupted installs, failed scripts, cancellation and reboot requirements.
-- [ ] Run Node.js tests and PowerShell tests in CI.
-- [ ] Add Windows integration tests for high-risk actions.
+- [x] Test 32-bit/64-bit architecture assumptions; document unsupported architectures.
+- [x] Test interrupted installs, failed scripts, cancellation and reboot requirements.
+- [x] Run Node.js tests and PowerShell tests in CI.
+- [x] Add Windows integration tests for high-risk actions.
 - [ ] Build reproducibly and sign release binaries where possible.
-- [ ] Publish SHA-256 hashes and release manifests.
-- [ ] Add versioned release notes and migration notes.
+- [x] Publish SHA-256 hashes and release manifests.
+- [x] Add versioned release notes and migration notes.
 - [ ] Add screenshots and a short demonstration video to the README.
-- [ ] Add a feature matrix showing Standalone vs Fleet availability.
-- [ ] Add troubleshooting, security and recovery documentation.
-- [ ] Document data collection, local storage, logs, retention and deletion.
-- [ ] Document third-party dependencies and licenses.
+- [x] Add a feature matrix showing Standalone vs Fleet availability.
+- [x] Add troubleshooting, security and recovery documentation.
+- [x] Document data collection, local storage, logs, retention and deletion.
+- [x] Document third-party dependencies and licenses.
 
 ### Definition of done for every feature
 
@@ -849,3 +849,35 @@ Use official documentation for platform-specific behavior. Re-check version-spec
 10. **Release only tested functionality.** A UI mockup or unverified script is not a completed feature.
 
 **Recommended immediate next action:** complete ITK-001 through ITK-005, then implement ITK-006 through ITK-010 as the first user-visible feature slice.
+
+---
+
+## Execution Log (2027-01-02 — Full Roadmap M2–M10)
+
+### Completed Milestones & Shell Integration
+- **M2 Completed (11/11 workflows):** Expanded `catalog/workflows.json` with `high_cpu_usage`, `high_ram_usage`, `windows_startup_problem`, and `bsod_crash_investigation` alongside the initial 7 workflows.
+- **M3 Software & Patch Management (`[16] Updates`):** Delivered `package-engine.js`, `updates.js`, `catalog/baselines.json` (5 baselines), `pkg_winget.ps1`, and `pkg_schedule.ps1` with local + WinGet adapters (Chocolatey/Scoop evaluated as optional), trust badges, exclusions/pins, bulk progress, offline cache metadata, vendor-gated rollback, and opt-in scheduled install config.
+- **M4 Hardware Management (`[17] Hardware`):** Delivered `hardware-engine.js`, `hardware.js`, `drv_inventory.ps1`, `drv_manage.ps1`, and `prn_manage.ps1` for third-party driver inventory, model pack export/import/diff, guarded removal, printer/queue inventory, connectivity testing, spooler/job actions, and reports.
+- **M5 Provisioning Wizard (`[18] Provision`):** Delivered `provisioning-engine.js`, `provisioning.js`, `catalog/provisioning_profiles.json` (6 profiles), and `prov_system_config.ps1` with preflight, preview plan, idempotent/resumable checkpoints, optional domain-join guard, and asset-linked reports.
+- **M6 Asset Inventory & Health Score V2 (`[19] Assets`):** Delivered `asset-engine.js`, `health-score-v2.js`, `assets.js`, and `catalog/health_score_v2.json` (7 categories summing to 100) with maintenance logs, retention/purge, critical visibility, deductions, incomplete-coverage flagging, and trend diffs.
+- **M7 WinPE Recovery Companion (`[20] Recovery`):** Delivered `winpe-engine.js`, `recovery.js`, `winpe_builder.ps1`, `winpe_offline_tools.ps1`, and `docs/WINPE_RECOVERY_GUIDE.md` with ADK workspace detection, explicit target-device USB confirmation, manifest-hashed staging, and non-bypassing offline recovery wrappers.
+- **M8 Optional Fleet Management (`[21] Fleet`):** Delivered `fleet-engine.js`, `fleet.js`, and DPAPI `scripts/cred_store.ps1` with standalone-safe disabled-by-default MeshCentral integration, device/group sync, allowlisted remote diagnostics, role-approved pilot-first deployments, bulk-destructive lock, replay/expiry checks, concurrency limits, and maintenance windows.
+- **M9 Advanced Diagnostics & Integrations (`[22] Adv Diag`):** Delivered `integrations-engine.js`, `advanced_diag.js`, `catalog/integrations.json` (8 tools), `diag_crash_dumps.ps1`, `diag_driver_store.ps1`, `diag_events_advanced.ps1`, and `diag_ram_analysis.ps1`.
+- **M10 Release Hardening, Shell & CI:** Wired screens `[16]`–`[22]` into `src/renderer/index.html`, `src/renderer/styles.css`, and `src/renderer/app.js` (**22 screens**, **134 wrapped IPC handlers**, **26 `contextBridge` namespaces**, **73 actions**, **98 `.ps1` scripts**, **121 integrity-tracked files**); added `tools/generate_release_manifest.js`; added `docs/WINDOWS_COMPATIBILITY.md`, `docs/TROUBLESHOOTING_SECURITY_RECOVERY.md`, `docs/DATA_PRIVACY_RETENTION.md`, and `docs/THIRD_PARTY_LICENSES.md`; expanded `.github/workflows/ci.yml` to validate all catalogs and run the 7 M3–M10 suites (`packages_m3`, `hardware_m4`, `provisioning_m5`, `assets_m6`, `winpe_m7`, `fleet_m8`, `integrations_m9_m10`).
+
+### Key Architectural Decisions
+- **PS 5.1 env-splat wrapper for `[bool]` parameters:** Safely passes boolean and structured parameters to PowerShell 5.1 scripts without command-line switch quoting bugs.
+- **DPAPI `cred_store.ps1`:** Protects optional MeshCentral credentials at rest using Windows DPAPI rather than plaintext settings or logs.
+- **Optional Fleet mode:** Disabled by default so Standalone mode stays fully offline-first with zero server dependency.
+- **`Get-Counter` priority in RAM analysis:** `diag_ram_analysis.ps1` prioritizes `Get-Counter` memory counters with clean CIM/WMI fallback for reliable pool/commit metrics.
+- **Manifest-hash WinPE staging:** Generated recovery workspaces/media record SHA-256 hashes and versions in a build manifest alongside explicit USB target confirmation.
+
+### Remaining Hardware, External & Manual-Only Gates
+- Dual-account interactive standard-user vs administrator test (`M0` / `M10`, checklist in `docs/PRIVILEGE_MATRIX.md`).
+- Driver export/import testing on clean test machines and supported Windows images (`M4`).
+- End-to-end clean Windows provisioning test (`M5`).
+- Physical UEFI hardware testing for WinPE USB creation, booting, device detection, and offline diagnostics (`M7`).
+- Live MeshCentral server pilot/rollout test on isolated endpoints (`M8` — mock-transport tested).
+- Code-signing certificate application for reproducible signed release binaries (`M10` — manifest tool complete).
+- README screenshots and short demonstration video (`M10`).
+- Clean Windows / representative hardware / UEFI & Secure Boot release validation (`M10`), plus future security advisory/CVE context (`M3`).

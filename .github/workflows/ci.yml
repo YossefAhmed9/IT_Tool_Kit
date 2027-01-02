@@ -49,13 +49,44 @@ jobs:
       - name: Validate actions manifest and integrity.json
         run: >
           node -e "
+          const fs = require('fs');
           const { ToolkitEngine } = require('./src/main/engine');
           const e = new ToolkitEngine({ isPackaged: false, execPath: process.execPath, resourcesPath: process.cwd() });
           const m = e.loadActions();
           const wf = e.troubleshoot.loadWorkflows();
+          const bl = e.packages.listBaselines();
+          const pp = e.provisioning.listProfiles();
+          const ig = e.integrations.loadCatalog();
+          const hs = JSON.parse(fs.readFileSync('catalog/health_score_v2.json', 'utf8'));
+          const weightSum = Object.values(hs.categories || {}).reduce((s, c) => s + Number(c.weight || 0), 0);
           const i = e.verifyIntegrity();
-          console.log({ actions: m.actions.length, manifestErrors: m.errors, workflows: wf.workflows.length, workflowErrors: wf.errors, integrityOk: i.ok, checkedCount: i.checkedCount, mismatches: i.mismatches, missing: i.missing, extra: i.extra });
-          if (m.errors.length > 0 || wf.errors.length > 0 || !i.ok) process.exit(1);
+          const summary = {
+            actions: m.actions.length,
+            manifestErrors: m.errors,
+            workflows: wf.workflows.length,
+            workflowErrors: wf.errors,
+            baselines: (bl.baselines || []).length,
+            provisioningProfiles: pp.length,
+            healthScoreCategories: Object.keys(hs.categories || {}).length,
+            healthScoreWeightSum: weightSum,
+            integrations: (ig.tools || []).length,
+            integrationErrors: ig.errors || [],
+            integrityOk: i.ok,
+            checkedCount: i.checkedCount,
+            mismatches: i.mismatches,
+            missing: i.missing,
+            extra: i.extra,
+          };
+          console.log(summary);
+          if (
+            m.actions.length !== 73 || m.errors.length > 0 ||
+            wf.workflows.length !== 11 || wf.errors.length > 0 ||
+            summary.baselines !== 5 ||
+            summary.provisioningProfiles !== 6 ||
+            summary.healthScoreWeightSum !== 100 ||
+            summary.integrations !== 8 || summary.integrationErrors.length > 0 ||
+            !i.ok || i.checkedCount !== 121
+          ) process.exit(1);
           "
 
       - name: Run unit tests
@@ -120,3 +151,31 @@ jobs:
       - name: Run troubleshoot tests
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/troubleshoot.test.js
+
+      - name: Run packages M3 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/packages_m3.test.js
+
+      - name: Run hardware M4 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/hardware_m4.test.js
+
+      - name: Run provisioning M5 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/provisioning_m5.test.js
+
+      - name: Run assets M6 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/assets_m6.test.js
+
+      - name: Run WinPE M7 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/winpe_m7.test.js
+
+      - name: Run fleet M8 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/fleet_m8.test.js
+
+      - name: Run integrations M9-M10 tests
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/gha_reporter.js --test-reporter-destination=stdout test/integrations_m9_m10.test.js

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "formulaVersion": "2.0.0",
+  "categories": {
+    "hardware_storage": { "weight": 20, "label": "Hardware & Storage" },
+    "windows_stability": { "weight": 15, "label": "Windows Stability" },
+    "security": { "weight": 20, "label": "Security" },
+    "network": { "weight": 15, "label": "Network" },
+    "drivers": { "weight": 10, "label": "Drivers" },
+    "applications": { "weight": 10, "label": "Applications" },
+    "policy_compliance": { "weight": 10, "label": "Policy Compliance" }
+  },
+  "deductions": {
+    "warn": 5,
+    "fail": 12,
+    "critical": 18,
+    "brokenApp": 3,
+    "brokenAppCap": 10
+  },
+  "criticalPatterns": [
+    {
+      "id": "smart_health_critical",
+      "testIdRegex": "^st_smart$",
+      "summaryRegex": "unhealthy|warning|fail|degrad|predict",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Disk SMART health reported unhealthy or degraded status"
+    },
+    {
+      "id": "smart_generic_critical",
+      "summaryRegex": "\\bsmart\\b.*(unhealthy|warning|fail|degrad|predict)|\\bunhealthy\\b.*\\bdisk\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Storage health indicates imminent failure risk"
+    },
+    {
+      "id": "disk_space_critical",
+      "testIdRegex": "^st_space$",
+      "statuses": ["fail", "error", "critical"],
+      "reason": "Drive free space is critically low (< 5% free)"
+    },
+    {
+      "id": "disk_space_below_5pct",
+      "summaryRegex": "below\\s+5%|\\b[0-4](?:\\.\\d+)?%\\s*free\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Drive free space is below 5%"
+    },
+    {
+      "id": "defender_disabled",
+      "testIdRegex": "^sec_defender$",
+      "summaryRegex": "AV\\s*=\\s*False|RTP\\s*=\\s*False|\\bdisabled\\b|\\boff\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Windows Defender or real-time protection is disabled"
+    },
+    {
+      "id": "defender_generic_disabled",
+      "summaryRegex": "\\b(defender|antivirus)\\b.*\\b(disabled|off|inactive|false)\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Antivirus protection appears disabled"
+    },
+    {
+      "id": "bitlocker_disabled",
+      "testIdRegex": "^sec_bitlocker$",
+      "summaryRegex": "\\b(disabled|off|suspended|unprotected|unencrypted|fullydecrypted)\\b",
+      "statuses": ["ok", "warn", "fail", "error", "critical"],
+      "reason": "BitLocker disk encryption is disabled or unprotected"
+    },
+    {
+      "id": "bitlocker_generic_disabled",
+      "summaryRegex": "\\bbitlocker\\b.*\\b(disabled|off|suspended|unprotected|unencrypted)\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "BitLocker encryption appears disabled or suspended"
+    },
+    {
+      "id": "domain_trust_broken",
+      "testIdRegex": "^dom_trust$",
+      "statuses": ["fail", "error", "critical"],
+      "reason": "Active Directory domain trust / secure channel is broken"
+    },
+    {
+      "id": "domain_trust_generic_broken",
+      "summaryRegex": "(domain\\s+trust|secure\\s+channel).*\\b(broken|fail|error|lost|invalid)\\b",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "Domain trust relationship failed verification"
+    },
+    {
+      "id": "bsod_bugcheck_fail",
+      "testIdRegex": "^evt_bsod$",
+      "statuses": ["fail", "error", "critical"],
+      "reason": "Repeated BSOD / BugCheck / unexpected shutdown events detected"
+    },
+    {
+      "id": "bsod_bugcheck_generic",
+      "summaryRegex": "\\b(bsod|bugcheck|stop\\s+code)\\b|\\bwer1001\\s*:\\s*[1-9]\\d*",
+      "statuses": ["warn", "fail", "error", "critical"],
+      "reason": "BSOD or BugCheck crash event detected"
+    }
+  ],
+  "categoryMapping": {
+    "byTestIdPrefix": {
+      "hw_": "hardware_storage",
+      "st_": "hardware_storage",
+      "mem_": "hardware_storage",
+      "per_": "hardware_storage",
+      "win_": "windows_stability",
+      "evt_": "windows_stability",
+      "start_": "windows_stability",
+      "svc_": "windows_stability",
+      "sec_": "security",
+      "net_": "network",
+      "drv_": "drivers",
+      "app_": "applications",
+      "lab_": "policy_compliance",
+      "dom_": "policy_compliance",
+      "pol_": "policy_compliance",
+      "gpo_": "policy_compliance",
+      "cln_": "policy_compliance",
+      "cleanup_": "policy_compliance"
+    },
+    "byCategory": {
+      "hardware": "hardware_storage",
+      "storage": "hardware_storage",
+      "memory": "hardware_storage",
+      "peripherals": "hardware_storage",
+      "windows": "windows_stability",
+      "events": "windows_stability",
+      "startup": "windows_stability",
+      "services": "windows_stability",
+      "security": "security",
+      "network": "network",
+      "drivers": "drivers",
+      "applications": "applications",
+      "apps": "applications",
+      "lab": "policy_compliance",
+      "domain": "policy_compliance",
+      "policy": "policy_compliance",
+      "compliance": "policy_compliance",
+      "cleanup": "policy_compliance"
+    }
+  }
+}

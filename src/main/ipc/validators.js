@@ -89,6 +89,27 @@ const ALLOWED_CREDENTIAL_ACTION_IDS = new Set([
   'enable_local_admin',
 ]);
 
+const ALLOWED_ADV_DIAG_TOOL_IDS = new Set([
+  'process_explorer',
+  'process_monitor',
+  'rammap',
+  'tcpview',
+  'crash_dump_analyzer',
+  'driver_store_inspector',
+  'advanced_event_correlator',
+  'autoruns_advanced',
+]);
+
+const SAFE_PKG_ID_RE = /^[A-Za-z0-9][A-Za-z0-9.\-_+]{1,120}$/;
+const SAFE_INF_NAME_RE = /^oem\d+\.inf$/i;
+const CONTROL_CHAR_RE = /[\x00-\x1F\x7F]/;
+const FLEET_SECRET_KEY_RE = /^(?:token|tokenorpassword|password|passwd|pwd|passphrase|apikey|api_key|accesstoken|access_token|authtoken|auth_token|bearertoken|bearer_token|clientsecret|client_secret|secret|auth|authorization|credential|credentials|bearer|xmeshauth|x-meshauth|privatekey|private_key|recoverykey|recovery_key|keycontent|key_content)$/i;
+const PROHIBITED_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_FLEET_ROLES = new Set(['viewer', 'operator', 'admin']);
+const VALID_WINPE_USB_MODES = new Set(['Preview', 'Apply']);
+const WINPE_CMD_META_RE = /["&|<>^%!;\`$]/;
+const TRAVERSAL_SEGMENT_RE = /(^|[\\/])\.\.([\\/]|$)/;
+
 const VALID_THEMES = new Set(['dark', 'light']);
 const VALID_INSTALL_SCOPES = new Set(['auto', 'user', 'machine']);
 
@@ -598,6 +619,310 @@ function validateDiagTestId(testId) {
   return testId;
 }
 
+function validateSafePackageId(val) {
+  if (typeof val !== 'string' || val.includes('\0') || PROHIBITED_PROTO_KEYS.has(val) || !SAFE_PKG_ID_RE.test(val)) {
+    throw new Error('Invalid package ID');
+  }
+  return val;
+}
+
+function validateSafeInfName(val) {
+  if (typeof val !== 'string' || CONTROL_CHAR_RE.test(val)) {
+    throw new Error('Invalid INF package name');
+  }
+  const trimmed = val.trim();
+  if (!trimmed || !SAFE_INF_NAME_RE.test(trimmed)) {
+    throw new Error('Invalid INF package name (expected oem<N>.inf)');
+  }
+  return trimmed.toLowerCase();
+}
+
+function stripFleetSecretsDeep(value, depth = 0) {
+  if (depth > 8 || value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripFleetSecretsDeep(item, depth + 1));
+  }
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if (PROHIBITED_PROTO_KEYS.has(key) || FLEET_SECRET_KEY_RE.test(key)) continue;
+    out[key] = stripFleetSecretsDeep(value[key], depth + 1);
+  }
+  return out;
+}
+
+function validateFleetServerUrlInput(rawUrl) {
+  if (typeof rawUrl !== 'string') {
+    throw new Error('serverUrl must be a string');
+  }
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/[\0\r\n\t]/.test(trimmed)) {
+    throw new Error('serverUrl contains invalid control characters');
+  }
+  const schemeSep = trimmed.indexOf('://');
+  if (schemeSep === -1) {
+    throw new Error('serverUrl must include http:// or https:// scheme');
+  }
+  const afterScheme = trimmed.slice(schemeSep + 3);
+  const pathStart = afterScheme.search(/[/?#]/);
+  const authority = pathStart === -1 ? afterScheme : afterScheme.slice(0, pathStart);
+  if (authority.includes('@')) {
+    throw new Error('Embedded credentials in serverUrl are not allowed');
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch (_) {
+    throw new Error('Invalid serverUrl');
+  }
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw new Error('Embedded credentials in serverUrl are not allowed');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('serverUrl must use https:// (or http:// only for localhost / 127.0.0.1)');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host) {
+    throw new Error('serverUrl is missing hostname');
+  }
+  if (parsed.protocol === 'http:' && host !== 'localhost' && host !== '127.0.0.1') {
+    throw new Error('Plain HTTP is permitted only for localhost or 127.0.0.1');
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error('serverUrl must not contain query strings or URL fragments');
+  }
+  const normalizedPath = parsed.pathname.replace(/\/+$/, '');
+  return `${parsed.protocol}//${parsed.host}${normalizedPath}`;
+}
+
+function validateFleetConfig(partial) {
+  if (!isPlainObject(partial)) {
+    throw new Error('Fleet config update must be a plain object');
+  }
+  const clean = {};
+  for (const key of Object.keys(partial)) {
+    if (PROHIBITED_PROTO_KEYS.has(key) || FLEET_SECRET_KEY_RE.test(key)) {
+      continue;
+    }
+    const val = partial[key];
+    if (key === 'enabled') {
+      clean.enabled = validateBoolean(val, 'enabled');
+    } else if (key === 'serverUrl') {
+      clean.serverUrl = validateFleetServerUrlInput(val);
+    } else if (key === 'allowedGroups') {
+      if (!Array.isArray(val) || val.length > 100) {
+        throw new Error('allowedGroups must be an array with at most 100 entries');
+      }
+      clean.allowedGroups = val.map((g) => validateBoundedString(g, 'allowedGroups entry', 120));
+    } else if (key === 'role') {
+      if (typeof val !== 'string' || !VALID_FLEET_ROLES.has(val.trim().toLowerCase())) {
+        throw new Error('role must be "viewer", "operator", or "admin"');
+      }
+      clean.role = val.trim().toLowerCase();
+    } else if (key === 'maxConcurrency') {
+      clean.maxConcurrency = validatePositiveInt(val, 1, 20);
+    } else if (key === 'jobTtlSec') {
+      clean.jobTtlSec = validatePositiveInt(val, 60, 86400);
+    } else if (key === 'staleAfterHours') {
+      clean.staleAfterHours = validatePositiveInt(val, 1, 8760);
+    } else if (key === 'maintenanceWindows') {
+      if (!Array.isArray(val) || val.length > 50) {
+        throw new Error('maintenanceWindows must be an array with at most 50 entries');
+      }
+      clean.maintenanceWindows = val.map((item, idx) => {
+        if (!isPlainObject(item)) {
+          throw new Error(`maintenanceWindows[${idx}] must be a plain object`);
+        }
+        return stripFleetSecretsDeep(item);
+      });
+    } else if (key === 'automationPolicies') {
+      if (!Array.isArray(val) || val.length > 100) {
+        throw new Error('automationPolicies must be an array with at most 100 entries');
+      }
+      clean.automationPolicies = val.map((item, idx) => {
+        if (!isPlainObject(item)) {
+          throw new Error(`automationPolicies[${idx}] must be a plain object`);
+        }
+        return stripFleetSecretsDeep(item);
+      });
+    } else {
+      throw new Error(`Disallowed fleet config key: ${key}`);
+    }
+  }
+  return clean;
+}
+
+function validateMaintenanceRecord(rec) {
+  if (!isPlainObject(rec)) {
+    throw new Error('Maintenance record must be a plain object');
+  }
+  const stringLimits = {
+    id: 64,
+    timestamp: 64,
+    technician: 120,
+    ticketRef: 120,
+    symptom: 500,
+    workflowId: 120,
+    findings: 2000,
+    hardwareChanges: 1000,
+    beforeAfter: 1000,
+    notes: 2000,
+  };
+  const clean = {};
+  for (const key of Object.keys(rec)) {
+    if (PROHIBITED_PROTO_KEYS.has(key)) {
+      throw new Error(`Disallowed maintenance record key: ${key}`);
+    }
+    const val = rec[key];
+    if (Object.prototype.hasOwnProperty.call(stringLimits, key)) {
+      if (val === undefined || val === null) continue;
+      clean[key] = validateBoundedString(val, key, stringLimits[key]);
+    } else if (key === 'actionsPerformed') {
+      if (!Array.isArray(val) || val.length > 50) {
+        throw new Error('actionsPerformed must be an array with at most 50 entries');
+      }
+      clean.actionsPerformed = val.map((item, idx) => {
+        const s = validateBoundedString(item, `actionsPerformed[${idx}]`, 300).trim();
+        if (!s) throw new Error(`actionsPerformed[${idx}] must be non-empty`);
+        return s;
+      });
+    } else if (key === 'operationRefs') {
+      if (!Array.isArray(val) || val.length > 50) {
+        throw new Error('operationRefs must be an array with at most 50 entries');
+      }
+      clean.operationRefs = val.map((item, idx) => {
+        const s = validateBoundedString(item, `operationRefs[${idx}]`, 120).trim();
+        if (!s) throw new Error(`operationRefs[${idx}] must be non-empty`);
+        return s;
+      });
+    } else if (key === 'attachedReports') {
+      if (!Array.isArray(val) || val.length > 50) {
+        throw new Error('attachedReports must be an array with at most 50 entries');
+      }
+      clean.attachedReports = val.map((item, idx) => {
+        if (!isPlainObject(item)) {
+          throw new Error(`attachedReports[${idx}] must be a plain object`);
+        }
+        const repPath = validateBoundedString(item.path, `attachedReports[${idx}].path`, 500).trim();
+        if (!repPath) {
+          throw new Error(`attachedReports[${idx}].path must be non-empty`);
+        }
+        const out = { path: repPath };
+        if (item.kind !== undefined && item.kind !== null) {
+          out.kind = validateBoundedString(item.kind, `attachedReports[${idx}].kind`, 40);
+        }
+        if (item.label !== undefined && item.label !== null) {
+          out.label = validateBoundedString(item.label, `attachedReports[${idx}].label`, 160);
+        }
+        if (item.timestamp !== undefined && item.timestamp !== null) {
+          out.timestamp = validateBoundedString(item.timestamp, `attachedReports[${idx}].timestamp`, 64);
+        }
+        return out;
+      });
+    } else {
+      throw new Error(`Disallowed maintenance record key: ${key}`);
+    }
+  }
+  const hasContent = Boolean(
+    (clean.symptom && clean.symptom.trim())
+    || (clean.findings && clean.findings.trim())
+    || (clean.notes && clean.notes.trim())
+    || (Array.isArray(clean.actionsPerformed) && clean.actionsPerformed.length > 0)
+  );
+  if (!hasContent) {
+    throw new Error('Maintenance record requires non-empty symptom, findings, notes, or actionsPerformed');
+  }
+  return clean;
+}
+
+function validateProvisioningRequest(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('Provisioning request must be a plain object');
+  }
+  const clean = {};
+  const hasProfile = req.profileId !== undefined && req.profileId !== null && req.profileId !== '';
+  const hasRun = req.runId !== undefined && req.runId !== null && req.runId !== '';
+  if (!hasProfile && !hasRun) {
+    throw new Error('Provisioning request requires profileId or runId');
+  }
+  if (hasProfile) {
+    clean.profileId = validateSafeSlug(req.profileId, 64);
+  }
+  if (hasRun) {
+    clean.runId = validateSafeSlug(req.runId, 100);
+  }
+  if (req.overrides !== undefined && req.overrides !== null) {
+    if (!isPlainObject(req.overrides)) {
+      throw new Error('overrides must be a plain object');
+    }
+    const safeOverrides = {};
+    for (const key of Object.keys(req.overrides)) {
+      if (PROHIBITED_PROTO_KEYS.has(key)) {
+        throw new Error(`Disallowed override key: ${key}`);
+      }
+      const val = req.overrides[key];
+      if (val === null || val === undefined || typeof val === 'boolean') {
+        safeOverrides[key] = val;
+      } else if (typeof val === 'string') {
+        safeOverrides[key] = validateBoundedString(val, `overrides.${key}`, 500);
+      } else if (Array.isArray(val)) {
+        if (val.length > 100) throw new Error(`overrides.${key} exceeds maximum length`);
+        safeOverrides[key] = val.map((item, idx) => validateBoundedString(item, `overrides.${key}[${idx}]`, 256));
+      } else {
+        throw new Error(`Invalid value type for overrides.${key}`);
+      }
+    }
+    clean.overrides = safeOverrides;
+  } else {
+    clean.overrides = {};
+  }
+  clean.dryRun = req.dryRun === undefined ? false : validateBoolean(req.dryRun, 'dryRun');
+  clean.maxRetries = req.maxRetries === undefined ? 1 : validatePositiveInt(req.maxRetries, 0, 5);
+  if (req.stopAfterStepId !== undefined && req.stopAfterStepId !== null && req.stopAfterStepId !== '') {
+    clean.stopAfterStepId = validateSafeSlug(req.stopAfterStepId, 64);
+  }
+  return clean;
+}
+
+function validateWinPeUsbRequest(req) {
+  if (!isPlainObject(req)) {
+    throw new Error('WinPE USB request must be a plain object');
+  }
+  const diskNumber = validatePositiveInt(req.diskNumber, 0, 255);
+  const confirmRaw = validateBoundedString(req.confirmDeviceName, 'confirmDeviceName', 200);
+  if (CONTROL_CHAR_RE.test(confirmRaw) || !confirmRaw.trim()) {
+    throw new Error('confirmDeviceName must be a non-empty string without control characters');
+  }
+  const clean = {
+    diskNumber,
+    confirmDeviceName: confirmRaw.trim(),
+    mode: 'Preview',
+  };
+  if (req.targetFriendlyName !== undefined && req.targetFriendlyName !== null && req.targetFriendlyName !== '') {
+    const tgt = validateBoundedString(req.targetFriendlyName, 'targetFriendlyName', 200);
+    if (CONTROL_CHAR_RE.test(tgt)) {
+      throw new Error('targetFriendlyName contains invalid control characters');
+    }
+    clean.targetFriendlyName = tgt.trim();
+  }
+  if (req.workspaceDir !== undefined && req.workspaceDir !== null && req.workspaceDir !== '') {
+    const ws = validateBoundedString(req.workspaceDir, 'workspaceDir', 500);
+    if (CONTROL_CHAR_RE.test(ws) || TRAVERSAL_SEGMENT_RE.test(ws) || WINPE_CMD_META_RE.test(ws)) {
+      throw new Error('workspaceDir contains invalid or disallowed characters');
+    }
+    clean.workspaceDir = ws.trim();
+  }
+  if (req.mode !== undefined && req.mode !== null && req.mode !== '') {
+    if (typeof req.mode !== 'string' || !VALID_WINPE_USB_MODES.has(req.mode)) {
+      throw new Error('mode must be "Preview" or "Apply"');
+    }
+    clean.mode = req.mode;
+  }
+  return clean;
+}
+
 module.exports = {
   createSenderValidator,
   wrapIpcHandler,
@@ -605,6 +930,7 @@ module.exports = {
   ALLOWED_AI_SCRIPTS,
   validateAiArgs,
   ALLOWED_NETWORK_ACTION_IDS,
+  ALLOWED_ADV_DIAG_TOOL_IDS,
   ALLOWED_OPEN_FOLDERS,
   ALLOWED_CLEANUP_MODES,
   ALLOWED_SETTINGS_KEYS,
@@ -622,4 +948,10 @@ module.exports = {
   validateUninstallAppPayload,
   validateInstallerUninstallArgs,
   validateDiagTestId,
+  validateSafePackageId,
+  validateSafeInfName,
+  validateFleetConfig,
+  validateMaintenanceRecord,
+  validateProvisioningRequest,
+  validateWinPeUsbRequest,
 };

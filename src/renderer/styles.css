@@ -1543,3 +1543,698 @@ body.terminal-open #toast-container {
   .ts-repairs-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   .net-kpi-row { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 }
+
+/* ============================================================================
+   M3–M9 Modular Screens: Updates, Hardware, Provisioning, Assets, Recovery,
+   Fleet & Advanced Diagnostics (retro sharp-corner token styling)
+   ============================================================================ */
+
+/* Shared panel & root containers */
+.pkg-panel,
+.pkg-panel-updates,
+.pkg-panel-sources,
+.pkg-panel-baselines,
+.pkg-panel-schedule,
+.hw-panel,
+.hw-panel-drivers,
+.hw-panel-printers,
+.asset-panel,
+.winpe-root,
+.fleet-root,
+.adv-root,
+.prov-config-panel,
+.prov-plan-panel,
+.prov-runs-panel,
+.prov-run-detail,
+.prov-progress-card,
+.prov-integrations-card,
+.winpe-card,
+.winpe-output,
+.winpe-manifest-box,
+.winpe-progress,
+.winpe-progress-card,
+.fleet-section,
+.fleet-diag-panel,
+.fleet-deploy-panel,
+.fleet-dpapi-card,
+.fleet-policy-card,
+.adv-section,
+.adv-attach-bar,
+.adv-results-card,
+.asset-list-card,
+.asset-detail-card,
+.asset-cat-card,
+.asset-deductions-card,
+.asset-maint-card,
+.asset-retention-card,
+.asset-unknown-card,
+.asset-trend-changes,
+.asset-health-hero {
+  min-width: 0;
+}
+
+/* Toolbars, action rows, tabs & inline filters */
+.pkg-toolbar,
+.hw-toolbar,
+.asset-toolbar,
+.winpe-actions,
+.adv-actions,
+.pkg-form-actions,
+.pkg-row-actions,
+.hw-row-actions,
+.prov-config-actions,
+.prov-plan-footer,
+.prov-profile-actions,
+.asset-assign-actions,
+.fleet-badge-row,
+.winpe-tabs,
+.asset-tabs,
+.fleet-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pkg-inline-filter,
+.hw-inline-filter,
+.pkg-search-input,
+.hw-drv-search,
+.asset-search,
+.fleet-device-search {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.pkg-tab,
+.hw-tab,
+.asset-tab,
+.winpe-tab,
+.fleet-tab,
+.pkg-action,
+.pkg-btn-scan,
+.pkg-btn-bulk,
+.pkg-btn-select-all,
+.pkg-btn-export-list,
+.pkg-btn-import-list,
+.pkg-btn-sources-refresh,
+.pkg-btn-baselines-refresh,
+.pkg-btn-cache-refresh,
+.pkg-btn-sched-refresh,
+.pkg-btn-sched-preview,
+.pkg-btn-sched-save,
+.pkg-btn-sched-disable,
+.pkg-toggle-source,
+.pkg-exp-copy,
+.pkg-exp-download,
+.hw-btn-drv-refresh,
+.hw-btn-drv-export,
+.hw-btn-packs-refresh,
+.hw-btn-prn-refresh,
+.hw-btn-prn-add,
+.hw-btn-prn-spooler,
+.hw-btn-prn-report,
+.hw-btn-jobs-refresh,
+.hw-btn-jobs-clear-all,
+.hw-btn-jobs-close,
+.hw-btn-test-close,
+.hw-drv-remove,
+.hw-pack-action,
+.hw-prn-action,
+.hw-job-clear,
+.prov-refresh,
+.prov-new-profile,
+.prov-select,
+.prov-preflight,
+.prov-preview,
+.prov-start,
+.prov-open-run,
+.prov-close-run,
+.prov-export-run,
+.prov-open-html,
+.prov-open-json,
+.prov-resume-run,
+.asset-refresh,
+.asset-collect,
+.asset-export,
+.asset-reeval-health,
+.asset-add-maint,
+.asset-save-assignment,
+.asset-purge,
+.asset-open-html,
+.asset-open-json,
+.asset-open-path,
+.asset-report-link,
+.winpe-action,
+.winpe-create-usb,
+.winpe-select-disk,
+.winpe-open-url,
+.fleet-action,
+.fleet-approve-job,
+.fleet-cancel-job,
+.fleet-view-job,
+.fleet-jump-job,
+.fleet-open-path,
+.adv-action,
+.adv-run,
+.adv-verify,
+.adv-launch,
+.adv-open-path,
+.adv-open-url {
+  cursor: pointer;
+}
+
+/* KPI rows & summary counters */
+.pkg-kpi-row,
+.hw-kpi-row,
+.fleet-kpi-grid,
+.pkg-updates-kpis,
+.hw-drv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pkg-kpi,
+.hw-kpi,
+.fleet-kpi-card {
+  border: 2px solid var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+  min-width: 0;
+}
+
+.pkg-kpi .kv-value,
+.hw-kpi .kv-value,
+.fleet-kpi-val {
+  font-family: 'JetBrainsMono', monospace;
+  font-weight: 700;
+  color: var(--text);
+  font-size: calc(16px * var(--font-scale));
+}
+
+.pkg-updates-count,
+.hw-drv-count,
+.fleet-devices-count,
+.pkg-cache-meta,
+.pkg-cache-badge,
+.hw-spooler-badge,
+.prov-progress-badge,
+.asset-trend-badge,
+.winpe-progress-pct {
+  font-family: 'JetBrainsMono', monospace;
+  font-size: calc(12px * var(--font-scale));
+  white-space: nowrap;
+}
+
+/* Grids & cards */
+.pkg-sources-grid,
+.pkg-baselines-grid,
+.hw-checks-grid,
+.hw-diff-grid,
+.prov-profile-grid,
+.prov-integrations-grid,
+.asset-hw-grid,
+.winpe-status-grid,
+.fleet-grid,
+.fleet-settings-grid,
+.adv-tools-grid,
+.adv-ext-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pkg-source-card,
+.pkg-baseline-card,
+.pkg-schedule-card,
+.hw-check-card,
+.hw-diff-card,
+.hw-jobs-card,
+.hw-jobs-panel,
+.hw-prn-test-card,
+.prov-profile-card,
+.adv-tool-card,
+.adv-ext-card {
+  border: 2px solid var(--border);
+  background: var(--surface);
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.prov-profile-card.is-selected {
+  border-color: var(--primary);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.prov-profile-body,
+.prov-profile-desc,
+.prov-profile-meta,
+.prov-run-meta,
+.prov-driver-match,
+.prov-resume-info,
+.prov-resume-meta,
+.prov-resume-title,
+.prov-integration-item,
+.adv-tool-meta,
+.adv-results-kv,
+.fleet-list {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.prov-profile-desc,
+.prov-driver-match,
+.prov-resume-meta,
+.asset-maint-sub,
+.asset-sub-id,
+.asset-retention-hint,
+.asset-privacy-note,
+.asset-incomplete-note,
+.adv-policy-note {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-muted);
+}
+
+.prov-integration-item {
+  border: 1px dotted var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+}
+
+.prov-section-title,
+.asset-subhead,
+.adv-section-head,
+.hw-jobs-title,
+.hw-prn-name,
+.asset-critical-title,
+.asset-change-head {
+  font-family: 'JetBrainsMono', monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px dotted var(--border);
+}
+
+/* Form grids & controls */
+.pkg-form-grid,
+.prov-form-grid,
+.winpe-form-grid,
+.adv-param-grid,
+.asset-assignment-form,
+.asset-assignment-section,
+.prov-modal-form,
+.asset-maint-modal,
+.asset-export-modal,
+.prov-export-modal,
+.prov-confirm-modal {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.prov-field,
+.asset-field,
+.asset-selector-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.asset-field-wide,
+.asset-kv-wide {
+  grid-column: 1 / -1;
+}
+
+.pkg-form-grid input,
+.pkg-form-grid select,
+.prov-form-grid input,
+.prov-form-grid select,
+.winpe-form-grid input,
+.winpe-form-grid select,
+.adv-param-grid input,
+.adv-param-grid select,
+.asset-assignment-form input,
+.asset-assignment-form select,
+.asset-assignment-form textarea,
+.pkg-pin-version,
+.pkg-rb-version,
+.pkg-sched-cadence,
+.hw-addprn-name,
+.hw-addprn-host,
+.hw-addprn-port,
+.hw-addprn-driver,
+.hw-export-packname,
+.hw-drv-filter,
+.prov-ai-profile,
+.prov-baseline-id,
+.prov-computer-name,
+.prov-domain-name,
+.prov-lab-policy,
+.prov-power-plan,
+.prov-printers,
+.prov-time-zone,
+.asset-assign-group,
+.asset-assign-lab,
+.asset-assign-room,
+.asset-assign-notes,
+.asset-retention-days,
+.asset-selector,
+.adv-asset-select,
+.adv-custom-path,
+.adv-ev-hours,
+.adv-ev-id,
+.adv-ev-level,
+.adv-ev-limit,
+.adv-ev-log,
+.adv-ev-provider,
+.adv-ram-top,
+.adv-tcp-limit,
+.adv-tcp-state,
+.winpe-confirm-usb-name,
+.winpe-dest-path,
+.winpe-drivers-dir,
+.winpe-iso-path,
+.winpe-mode,
+.winpe-output-dir,
+.winpe-source-path,
+.winpe-target-vol,
+.winpe-workspace-dir,
+.fleet-appr-by,
+.fleet-appr-note,
+.fleet-appr-role,
+.fleet-cred-secret,
+.fleet-cred-user,
+.fleet-dep-action,
+.fleet-dep-mode,
+.fleet-dep-node,
+.fleet-dep-params,
+.fleet-device-group,
+.fleet-diag-action,
+.fleet-diag-group,
+.fleet-diag-node,
+.fleet-pol-action,
+.fleet-pol-groups,
+.fleet-pol-id,
+.fleet-pol-name,
+.fleet-pol-risk,
+.fleet-pol-schedule,
+.fleet-set-conc,
+.fleet-set-groups,
+.fleet-set-role,
+.fleet-set-stale,
+.fleet-set-ttl,
+.fleet-set-url {
+  width: 100%;
+  min-width: 0;
+}
+
+.pkg-import-textarea {
+  width: 100%;
+  min-height: 140px;
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  padding: 8px;
+  resize: vertical;
+}
+
+.pkg-imp-file,
+.pkg-imp-text {
+  width: 100%;
+}
+
+.pkg-check-row,
+.prov-check,
+.prov-checkbox-row,
+.prov-confirm-check,
+.prov-domain-toggle,
+.fleet-approve-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pkg-check-row input[type="checkbox"],
+.pkg-select,
+.asset-select,
+.pkg-pin-clear,
+.pkg-rb-ack,
+.pkg-sched-autoinstall,
+.hw-clearq-confirm,
+.hw-rem-confirm,
+.prov-confirm-ack,
+.prov-domain-creds-confirm,
+.prov-dry-run,
+.prov-enable-domain-join,
+.winpe-offline,
+.fleet-allow-bulk-destructive,
+.fleet-dep-pilot,
+.fleet-include-deleted,
+.fleet-pol-approval,
+.fleet-pol-enabled,
+.fleet-set-enabled {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.prov-domain-box,
+.prov-domain-fields,
+.prov-domain-copy {
+  border: 1px dotted var(--border);
+  background: var(--bg);
+  padding: 10px;
+  margin-top: 8px;
+}
+
+.prov-export-row,
+.asset-export-row,
+.asset-retention-row,
+.asset-retention-label,
+.asset-score-row,
+.asset-score-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Tables & cell states */
+.pkg-table,
+.pkg-cache-table,
+.hw-drivers-table,
+.hw-jobs-table,
+.hw-packs-table,
+.hw-printers-table,
+.prov-plan-table,
+.prov-preflight-table,
+.prov-runs-table,
+.asset-table,
+.asset-cat-table,
+.asset-critical-table,
+.asset-deductions-table,
+.asset-maint-table,
+.winpe-usb-table,
+.fleet-device-table,
+.fleet-jobs-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pkg-status-cell,
+.hw-status-cell,
+.asset-health-cell,
+.pkg-status-badge,
+.hw-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pkg-id,
+.hw-pack-path,
+.prov-deps-cell,
+.prov-flags-cell,
+.prov-rollback-cell,
+.asset-ded-pts,
+.asset-unknown-cats {
+  font-family: 'JetBrainsMono', monospace;
+  font-size: calc(12px * var(--font-scale));
+  word-break: break-word;
+}
+
+.pkg-row-invalid,
+.hw-diff-wrap {
+  border-left: 3px solid var(--error);
+  background: var(--bg);
+}
+
+.pkg-row-warn {
+  color: var(--warning);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.prov-plan-row.is-skipped {
+  opacity: 0.7;
+  color: var(--text-muted);
+}
+
+.asset-row {
+  cursor: pointer;
+}
+
+.asset-row.selected {
+  background: var(--surface-alt);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* Trust badges & status callouts */
+.pkg-trust-verified { border-color: var(--success); color: var(--success); }
+.pkg-trust-signed { border-color: var(--info); color: var(--info); }
+.pkg-trust-unknown { border-color: var(--warning); color: var(--warning); }
+.pkg-trust-invalid { border-color: var(--error); color: var(--error); }
+
+.pkg-safety-callout,
+.pkg-autoinstall-warning,
+.pkg-updates-banner,
+.pkg-baselines-banner,
+.hw-drv-banner,
+.hw-prn-banner,
+.hw-jobs-banner,
+.prov-error-banner,
+.prov-confirm-warn,
+.prov-domain-warning,
+.prov-preflight-warnings,
+.prov-resume-banner,
+.asset-error-banner,
+.asset-critical-box,
+.asset-critical-wrap,
+.winpe-danger-note,
+.winpe-usb-warn,
+.fleet-standalone-banner,
+.adv-trust-row {
+  margin-bottom: 10px;
+}
+
+.pkg-imp-err,
+.pkg-pin-err,
+.pkg-rb-err,
+.hw-addprn-err,
+.hw-clearq-err,
+.hw-export-err,
+.hw-rem-err,
+.prov-confirm-error,
+.prov-modal-err,
+.prov-step-err,
+.asset-modal-err,
+.asset-critical-note,
+.winpe-confirm-usb-error,
+.fleet-appr-err {
+  color: var(--error);
+  font-family: 'JetBrainsMono', monospace;
+  font-size: calc(12px * var(--font-scale));
+  margin-top: 4px;
+}
+
+/* Output, logs, progress bars & preflight blocks */
+.pkg-updates-out,
+.pkg-sources-out,
+.pkg-baselines-out,
+.pkg-cache-out,
+.pkg-sched-output,
+.pkg-sched-status-out,
+.pkg-export-box,
+.hw-drv-out,
+.hw-packs-out,
+.hw-pack-output,
+.hw-prn-out,
+.hw-prn-test-out,
+.hw-jobs-out,
+.prov-preflight-head,
+.prov-preflight-empty,
+.prov-preflight-results,
+.prov-run-steps-wrap,
+.prov-resume-wrap,
+.prov-resume-item,
+.prov-warn-list,
+.prov-step-sub,
+.fleet-node-results {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.pkg-progress,
+.pkg-bulk-progress,
+.hw-progress,
+.prov-progress-bar,
+.asset-completeness-bar,
+.winpe-progress-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+
+.prov-progress-log {
+  max-height: 220px;
+  overflow: auto;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+}
+
+.prov-progress-line,
+.prov-progress-run,
+.prov-progress-text,
+.winpe-progress-text {
+  font-family: 'JetBrainsMono', monospace;
+  font-size: calc(12px * var(--font-scale));
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.prov-warn-list {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+
+@media (max-width: 1280px) {
+  .pkg-sources-grid,
+  .pkg-baselines-grid,
+  .prov-profile-grid,
+  .adv-tools-grid,
+  .adv-ext-grid {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+}
+
+@media (max-width: 1180px) {
+  .pkg-kpi-row,
+  .hw-kpi-row,
+  .fleet-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  }
+  .winpe-status-grid,
+  .fleet-grid,
+  .fleet-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
